@@ -22,6 +22,11 @@ RSpec.describe WulinAgent::GridResult do
   end
 
   describe ".wrap" do
+    it "uses full grid columns including ID when given a catalog descriptor" do
+      grid = WulinAgent::Catalog.find("people")
+      columns = described_class.wrap(grid, {"total" => 0, "rows" => []})["columns"]
+      expect(columns.first["name"]).to eq("id")
+    end
     it "adds display and columns for grid payloads" do
       payload = {"total" => 1, "offset" => 0, "rows" => [["Alice", "Martin"]]}
 
@@ -60,6 +65,14 @@ RSpec.describe WulinAgent::GridResult do
       result = described_class.wrap(PersonGrid, payload)
 
       expect(result["columns"]).to eq(payload["columns"])
+    end
+  end
+
+  describe ".object_rows" do
+    it "normalizes declared array rows and refuses ambiguous mappings" do
+      payload = {"columns" => [{"name" => "id"}, {"name" => "name"}], "rows" => [[1, "Atlas"]]}
+      expect(described_class.object_rows(PersonGrid, payload)).to eq([{"id" => 1, "name" => "Atlas"}])
+      expect { described_class.object_rows(PersonGrid, payload.merge("rows" => [[1]])) }.to raise_error(ArgumentError, /match/)
     end
   end
 end

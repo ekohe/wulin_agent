@@ -44,13 +44,13 @@ module WulinAgent
       names = selected_column_names
       validate!(names)
 
-      rows = Array(payload["rows"]).map { |row| project_row(row, names) }
+      rows = GridResult.object_rows(@grid, payload).map { |row| project_row(row, names) }
 
       payload.merge(
         "rows" => rows,
         "columns" => column_headers_for(names)
       )
-    rescue ValidationError => error
+    rescue ArgumentError, ValidationError => error
       {"error" => error.message}
     end
 
@@ -95,7 +95,7 @@ module WulinAgent
         index = column_index(name)
         next if index.nil?
 
-        value, truncated = truncate_value(row[index])
+        value, truncated = truncate_value(row.is_a?(Hash) ? row[name] : row[index])
         truncated_columns << name if truncated
         hash[name] = value
       end.tap do |hash|
@@ -104,7 +104,7 @@ module WulinAgent
     end
 
     def project_array_row(row, names)
-      names.map { |name| truncate_value(row[column_index(name)]).first }
+      names.map { |name| truncate_value(row.is_a?(Hash) ? row[name] : row[column_index(name)]).first }
     end
 
     def truncate_value(value)
