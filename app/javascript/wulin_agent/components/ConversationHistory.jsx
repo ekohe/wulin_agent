@@ -65,6 +65,9 @@ export function ConversationHistory({
   const [viewedDeadline, setViewedDeadline] = useState(null);
   const [pendingDeleteId, setPendingDeleteId] = useState(null);
   const newButtonRef = useRef(null);
+  // A slow restored/opened conversation must not replace a newer selection or
+  // a new chat. This also invalidates in-flight polling before React rerenders.
+  const viewRequestRef = useRef(0);
   const aui = useAui();
   const threadRunning = useThreadRunning();
   const threadRunningRef = useRef(threadRunning);
@@ -141,10 +144,15 @@ export function ConversationHistory({
   useEffect(() => {
     const storedId = getStoredConversationId();
     if (!storedId) return;
+    const request = ++viewRequestRef.current;
+    let cancelled = false;
 
     fetchConversation(storedId)
-      .then((data) => applyConversation(data))
+      .then((data) => {
+        if (!cancelled && request === viewRequestRef.current) applyConversation(data);
+      })
       .catch((error) => {
+        if (cancelled || request !== viewRequestRef.current) return;
         console.error(error);
         if (error?.status === 404) {
           resetConversationId();
@@ -155,6 +163,7 @@ export function ConversationHistory({
         }
         setNotice(strings.historyOpenFailed);
       });
+    return () => { cancelled = true; };
   }, [applyConversation, onStatusChange]);
 
   useEffect(() => {
@@ -200,9 +209,13 @@ export function ConversationHistory({
         setNotice(strings.historyLoadFailed);
       });
       if (selectedId && viewedDeadline) {
+        const request = viewRequestRef.current;
         fetchConversation(selectedId)
-          .then((data) => applyConversation(data, {syncThread: false}))
+          .then((data) => {
+            if (request === viewRequestRef.current) applyConversation(data, {syncThread: false});
+          })
           .catch((error) => {
+            if (request !== viewRequestRef.current) return;
             console.error(error);
             setNotice(strings.historyOpenFailed);
           });
@@ -223,11 +236,12 @@ export function ConversationHistory({
 
     let cancelled = false;
     let timer;
+    const request = viewRequestRef.current;
 
     async function poll() {
       try {
         const data = await fetchConversation(selectedId);
-        if (cancelled) return;
+        if (cancelled || request !== viewRequestRef.current) return;
 
         const status = resolveStatus(data.status, {
           threadRunning: threadRunningRef.current,
@@ -254,6 +268,7 @@ export function ConversationHistory({
           timer = setTimeout(poll, CONVERSATION_POLL_MS);
         }
       } catch (error) {
+        if (cancelled || request !== viewRequestRef.current) return;
         console.error(error);
         setNotice(strings.historyOpenFailed);
       }
@@ -268,17 +283,21 @@ export function ConversationHistory({
   }, [selectedId, viewedStatus, threadRunning, aui, onStatusChange, syncItemStatus]);
 
   async function handleClick(id) {
+    const request = ++viewRequestRef.current;
     try {
       const data = await fetchConversation(id);
+      if (request !== viewRequestRef.current) return;
       applyConversation(data, {force: true});
       setNotice("");
     } catch (error) {
+      if (request !== viewRequestRef.current) return;
       console.error(error);
       setNotice(strings.historyOpenFailed);
     }
   }
 
   function startNew() {
+    viewRequestRef.current += 1;
     resetConversationId();
     setSelectedId(null);
     setViewedStatus("idle");
