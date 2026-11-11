@@ -301,7 +301,8 @@ module WulinAgent
           ArchiveService.enrich_message(
             msg[:content],
             archive_id: msg.dig(:metadata, "archive_id"),
-            user: @user
+            user: @user,
+            filename: msg.dig(:metadata, "archive_filename")
           )
         else
           msg[:content]

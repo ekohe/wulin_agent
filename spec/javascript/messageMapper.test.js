@@ -92,3 +92,11 @@ test("shows an expired call's stored result rather than inferring an approval", 
   assert.deepEqual(assistant.content[0].result, {status: "expired", tool: "destroy_record"});
   assert.equal(assistant.status, undefined);
 });
+
+test("marks an attachment the assistant can no longer read as unavailable", () => {
+  const [message] = toAssistantUiMessages([
+    {role: "user", content: "see", metadata: {archive_id: "a1", archive_filename: "f.md", archive_unavailable: true}},
+  ]);
+
+  assert.equal(message.metadata.custom.archive.unavailable, true);
+});

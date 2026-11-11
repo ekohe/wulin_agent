@@ -51,6 +51,7 @@ export const strings = {
   attachHint: "Attach a zip or text file",
   uploadFailed: "Upload failed",
   removeAttachment: "Remove attachment",
+  attachmentUnavailable: "No longer available: the assistant can't read this file now. Attach it again to use it.",
 
   parameters: "Parameters",
   requiresApproval: "requires your approval",

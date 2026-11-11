@@ -296,6 +296,15 @@ RSpec.describe WulinAgent::ConversationsController, type: :controller do
       expect(payload["messages"].last["metadata"]).to eq({"tool_calls" => []})
     end
 
+    it "says which attachments can no longer be read" do
+      conversation = WulinAgent::Conversation.create!(user: user)
+      conversation.messages.create!(role: "user", content: "see", metadata: {"archive_id" => "gone"})
+
+      get :show, params: {id: conversation.id}
+
+      expect(JSON.parse(response.body)["messages"].last["metadata"]).to include("archive_unavailable" => true)
+    end
+
     it "leaves a call's stored reasoning out of the payload" do
       conversation = WulinAgent::Conversation.create!(user: user)
       call = {"id" => "c1", "name" => "list_grids", "arguments" => {}}

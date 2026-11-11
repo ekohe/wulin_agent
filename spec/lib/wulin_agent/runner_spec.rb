@@ -466,6 +466,7 @@ RSpec.describe WulinAgent::Runner do
     it "runs an approved call to a conversation's own tool, as confirm_all asks for every tool" do
       conversation = WulinAgent::Conversation.create!(user: admin)
       file = conversation.messages.create!(role: "user", content: "see", metadata: {"archive_id" => "a1", "archive_filename" => "f.md"})
+      allow(WulinAgent::ArchiveService).to receive(:available?).and_return(true)
       allow(WulinAgent::ArchiveService).to receive(:build_context).and_return("text" => "file text")
       arguments = {"message_id" => file.id}
       token = WulinAgent::Approvals.issue!(tool: "read_attachment", params: arguments, user_id: admin.id, tool_call_id: "call_1").token

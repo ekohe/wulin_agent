@@ -30,18 +30,25 @@ module WulinAgent
       ]
     end
 
+    # A wrong or unreadable id answers with what can be read, or that nothing
+    # can, so the model does not go on guessing.
     def self.read(conversation, params, user)
-      message = conversation.messages.find_by(id: params["message_id"], role: "user")
-      archive_id = message&.metadata&.dig("archive_id")
-      return {"error" => "No attachment on message #{params["message_id"]} in this conversation."} if archive_id.blank?
-
-      context = ArchiveService.build_context(archive_id: archive_id, user: user)
-      if context["error"]
-        return {"error" => "The attachment is no longer available (files are kept #{ArchiveService::TTL.inspect}). " \
-                           "Ask the user to attach it again."}
+      readable = conversation.messages.where(role: "user").order(:id).select do |message|
+        archive_id = message.metadata["archive_id"]
+        archive_id.present? && ArchiveService.available?(archive_id: archive_id, user: user)
+      end
+      if readable.empty?
+        return {"error" => "No file attached in this conversation can be read now (files are kept " \
+                           "#{ArchiveService::TTL.inspect}). Do not call read_attachment again; ask the user to attach the file again."}
       end
 
-      text = context["text"]
+      message = readable.find { |row| row.id == params["message_id"].to_i }
+      unless message
+        listed = readable.map { |row| "#{row.metadata["archive_filename"]} (message_id: #{row.id})" }.join(", ")
+        return {"error" => "No readable file on message #{params["message_id"]}. Readable: #{listed}."}
+      end
+
+      text = ArchiveService.build_context(archive_id: message.metadata["archive_id"], user: user)["text"].to_s
       offset = params["offset"].to_i.clamp(0, text.size)
       part = text[offset, PART_CHARS]
       next_offset = offset + part.size

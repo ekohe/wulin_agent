@@ -11,6 +11,7 @@ RSpec.describe WulinAgent::AttachmentTools do
   def read(params) = tool.execute(params.stringify_keys, user, approval_mode: :auto)
 
   it "reads an attachment of the conversation part by part" do
+    allow(WulinAgent::ArchiveService).to receive(:available?).and_return(true)
     stub_const("WulinAgent::AttachmentTools::PART_CHARS", 10)
     allow(WulinAgent::ArchiveService).to receive(:build_context).with(archive_id: "a1", user: user).and_return("text" => "abcdefghijklmnopqrstuvwxyz")
 
@@ -21,18 +22,19 @@ RSpec.describe WulinAgent::AttachmentTools do
     expect(rest).to include("offset" => 10, "next_offset" => 20, "text" => "klmnopqrst")
   end
 
-  it "does not read another conversation's attachment" do
+  it "does not read another conversation's attachment, and lists what it can read" do
     other = WulinAgent::Conversation.create!(user: user)
     foreign = other.messages.create!(role: "user", content: "x", metadata: {"archive_id" => "a2"})
+    allow(WulinAgent::ArchiveService).to receive(:available?).and_return(true)
     allow(WulinAgent::ArchiveService).to receive(:build_context)
 
-    expect(read(message_id: foreign.id)).to eq("error" => "No attachment on message #{foreign.id} in this conversation.")
+    expect(read(message_id: foreign.id)).to eq("error" => "No readable file on message #{foreign.id}. Readable: big.md (message_id: #{message.id}).")
     expect(WulinAgent::ArchiveService).not_to have_received(:build_context)
   end
 
-  it "says when the attachment has expired" do
-    allow(WulinAgent::ArchiveService).to receive(:build_context).and_return("error" => "archive not found")
+  it "tells the model to stop when no attachment can be read" do
+    allow(WulinAgent::ArchiveService).to receive(:available?).and_return(false)
 
-    expect(read(message_id: message.id)["error"]).to start_with("The attachment is no longer available")
+    expect(read(message_id: message.id)["error"]).to include("Do not call read_attachment again")
   end
 end

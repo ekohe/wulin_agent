@@ -133,9 +133,13 @@ module WulinAgent
       }
     end
 
-    # A call's reasoning is for the model only.
+    # A call's reasoning is for the model only. An attachment says whether it
+    # can still be read.
     def client_metadata(message)
       metadata = message.metadata
+      if metadata["archive_id"].present?
+        metadata = metadata.merge("archive_unavailable" => !WulinAgent::ArchiveService.available?(archive_id: metadata["archive_id"], user: current_user))
+      end
       return metadata unless metadata["tool_calls"].present?
 
       metadata.merge("tool_calls" => metadata["tool_calls"].map { |call| call.except("reasoning") })

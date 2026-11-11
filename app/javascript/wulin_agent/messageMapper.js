@@ -116,6 +116,7 @@ export function toAssistantUiMessages(apiMessages) {
             file_count: metadata.archive_file_count,
             inject_mode: metadata.inject_mode,
             inject_message: metadata.inject_message,
+            unavailable: metadata.archive_unavailable === true,
           }
         : null;
 

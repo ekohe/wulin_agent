@@ -174,4 +174,22 @@ RSpec.describe WulinAgent::ArchiveService do
       expect(info["inject_message"]).to include("Content included in the message")
     end
   end
+
+  describe ".available?" do
+    it "is true while the archive is on disk, and false once it is gone" do
+      file = Rack::Test::UploadedFile.new(StringIO.new("hello"), "text/plain", original_filename: "a.txt")
+      archive_id = described_class.upload(file: file, user: user)["archive_id"]
+
+      expect(described_class.available?(archive_id: archive_id, user: user)).to be(true)
+      described_class.reset!
+      expect(described_class.available?(archive_id: archive_id, user: user)).to be(false)
+    end
+  end
+
+  describe ".enrich_message" do
+    it "tells the model when the attached file is gone" do
+      expect(described_class.enrich_message("what does it say?", archive_id: "gone", user: user, filename: "plan.md"))
+        .to eq("what does it say?\n\n[plan.md is no longer available: ask the user to attach it again.]")
+    end
+  end
 end
