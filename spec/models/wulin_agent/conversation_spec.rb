@@ -113,5 +113,42 @@ RSpec.describe WulinAgent::Conversation do
         {role: :assistant, content: "", metadata: metadata}
       )
     end
+
+    it "starts at the stored context start" do
+      conversation = described_class.create!(user: user)
+      rows = %w[a b c d].each_with_index.map { |text, i| conversation.messages.create!(role: i.even? ? "user" : "assistant", content: text) }
+      conversation.update!(context_start_message_id: rows[2].id)
+
+      expect(conversation.history_for_runner.map { |entry| entry[:content] }).to eq(%w[c d])
+    end
+  end
+
+  describe "a summarized conversation" do
+    it "sends the summary as a turn of its own, then the messages from the context's start" do
+      conversation = described_class.create!(user: user)
+      rows = %w[a b c d].each_with_index.map { |text, i| conversation.messages.create!(role: i.even? ? "user" : "assistant", content: text) }
+      conversation.update!(context_start_message_id: rows[2].id, context_summary: "what happened")
+
+      expect(conversation.history_for_runner).to eq([
+        {role: :user, content: "#{described_class::SUMMARY_INTRODUCTION}\n\nwhat happened"},
+        {role: :assistant, content: described_class::SUMMARY_ACKNOWLEDGEMENT},
+        {role: :user, content: "c"},
+        {role: :assistant, content: "d"}
+      ])
+      expect(conversation.history_for_runner(exclude_last: true).last).to eq({role: :user, content: "c"})
+    end
+
+    it "lists the attachments before the context's start, even without a summary" do
+      conversation = described_class.create!(user: user)
+      file = conversation.messages.create!(role: "user", content: "a", metadata: {"archive_id" => "x", "archive_filename" => "rates.csv"})
+      conversation.messages.create!(role: "assistant", content: "b")
+      start = conversation.messages.create!(role: "user", content: "c")
+      conversation.update!(context_start_message_id: start.id)
+
+      expect(conversation.history_for_runner.first[:content]).to eq(
+        "#{described_class::SUMMARY_INTRODUCTION}\n\nFiles attached earlier (read_attachment reads them back):\n" \
+        "- rates.csv (message_id: #{file.id})"
+      )
+    end
   end
 end

@@ -26,12 +26,26 @@ module WulinAgent
         define_method(:name) { tool_spec.name }
 
         define_method(:execute) do |**kwargs|
-          tool_spec.execute(kwargs.stringify_keys, user, approval_mode: approval_mode, approved: false)
+          ToolAdapter.canonical(tool_spec.execute(kwargs.stringify_keys, user, approval_mode: approval_mode, approved: false))
         end
       end
       klass.instance_variable_set(:@tool_name, tool_spec.name)
 
       klass.new
+    end
+
+    # A result as jsonb will return it (shorter keys first, 1.0e+16 as an
+    # integer), so the stored turn replays the bytes the model was sent.
+    # RubyLLM::ToolCall orders arguments the same way.
+    def self.canonical(value)
+      case value
+      when Float then (value.finite? && value == value.to_i && value.to_json.include?("e")) ? value.to_i : value
+      when Hash
+        sorted = value.sort_by { |key, _| [key.to_s.bytesize, key.to_s] }.map { |key, item| [key, canonical(item)] }
+        value.dup.clear.merge!(sorted.to_h)
+      when Array then value.map { |item| canonical(item) }
+      else value
+      end
     end
 
     def self.normalize_schema(params_schema)

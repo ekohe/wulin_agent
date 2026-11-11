@@ -6,18 +6,31 @@ require "wulin_agent/tool_registry"
 
 module WulinAgent
   class Runner
-    MAX_CONTEXT_MESSAGES = 20
+    # After this many failures of one tool in a row, its result says so, and
+    # the model decides what to do with it. 118 recorded turns never had more
+    # than 2.
+    FAILURES_BEFORE_NOTICE = 3
 
-    def initialize(user:, model: nil, approval_mode: :confirm_writes, history: [])
+    # Anthropic's default of 5 minutes is shorter than a pause between turns.
+    ANTHROPIC_CACHE_TTL = "1h"
+
+    # The last request's input tokens, for ContextCompactor.
+    attr_reader :input_tokens
+
+    # history: sent whole; Conversation#history_for_runner decides where it starts.
+    # cache_key: keeps a conversation on one OpenRouter upstream and its cache.
+    # conversation: lets the model read back its earlier attachments.
+    def initialize(user:, model: nil, approval_mode: :confirm_writes, history: [], cache_key: nil, conversation: nil)
       @user = user
       @model = model
       @approval_mode = approval_mode
       @history = history
+      @cache_key = cache_key
+      @conversation = conversation
     end
 
     def run(message, archive_id: nil, &block)
       @on_event = block
-      scope_messages_for_completion!
       payload = ArchiveService.enrich_message(message, archive_id: archive_id, user: @user)
       response = chat.ask(payload) { |chunk| emit_text_delta(chunk) }
       paused = pause_for_approval!
@@ -33,19 +46,14 @@ module WulinAgent
       return answer_pending_call(claim.grant, Approvals.expiry_result(tool: claim.grant[:tool])) if claim.expired?
 
       grant = claim.grant
-      spec = ToolRegistry.find(grant[:tool], @user)
+      spec = find_spec(grant[:tool])
       # Gone since the pause, its grid permission revoked or the tool removed.
       return answer_pending_call(grant, {"error" => "#{grant[:tool]} is no longer available to you, so it did not run."}) unless spec
 
       raw = params || grant[:params] || {}
       raw = raw.to_unsafe_h if raw.respond_to?(:to_unsafe_h)
       final_params = raw.deep_stringify_keys
-      result = spec.execute(
-        final_params,
-        @user,
-        approval_mode: @approval_mode,
-        approved: true
-      )
+      result = spec.execute(final_params, @user, approval_mode: @approval_mode, approved: true)
 
       answer_pending_call(grant, result)
     ensure
@@ -70,7 +78,7 @@ module WulinAgent
 
     def tools
       @tools ||= ToolAdapter.build(
-        ToolRegistry.for(@user),
+        ToolRegistry.for(@user) + conversation_specs,
         user: @user,
         approval_mode: @approval_mode
       )
@@ -87,6 +95,15 @@ module WulinAgent
 
     private
 
+    # The tools of this conversation, outside the registry.
+    def conversation_specs
+      @conversation_specs ||= @conversation ? AttachmentTools.build(@conversation) : []
+    end
+
+    def find_spec(name)
+      ToolRegistry.find(name, @user) || conversation_specs.find { |spec| spec.name == name }
+    end
+
     def chat
       @chat ||= build_chat
     end
@@ -96,14 +113,45 @@ module WulinAgent
 
       chat = RubyLLM.chat(**WulinAgent.chat_options(resolved_model))
       chat = apply_llm_options(chat)
+      chat = apply_prompt_caching(chat)
       chat = chat
         .with_tools(*tools)
         .with_tool_options(calls: :one)
-        .with_instructions(system_prompt)
+        .with_instructions(system_prompt, cache_until_here: anthropic?(chat.model) && {ttl: ANTHROPIC_CACHE_TTL})
         .before_tool_call { |tc| emit_tool_call(tc) }
         .after_tool_result { |result| emit_tool_result(result) }
+        .after_message { |message| log_usage(message) }
       @history.each { |msg| replay_message!(chat, msg) }
       chat
+    end
+
+    # OpenAI and Gemini cache the shared prefix on their own; a per-conversation
+    # prompt_cache_key would only split it. Anthropic caches up to a mark: one
+    # at the request's end, and one after the instructions (build_chat), which
+    # a long conversation's end is too far from to find.
+    def apply_prompt_caching(chat)
+      if chat.model.provider.to_s == "openrouter" && @cache_key.present?
+        chat = chat.with_headers("x-session-id" => @cache_key)
+      end
+      anthropic?(chat.model) ? chat.with_caching(ttl: ANTHROPIC_CACHE_TTL) : chat
+    end
+
+    def anthropic?(model)
+      model.provider.to_s == "anthropic" || (model.provider.to_s == "openrouter" && model.id.start_with?("anthropic/"))
+    end
+
+    # One line per model response, to follow the cache hit rate.
+    def log_usage(message)
+      return unless message.role == :assistant
+
+      tokens = message.tokens
+      read, written = tokens.cache_read.to_i, tokens.cache_write.to_i
+      total = tokens.input.to_i + read + written
+      @input_tokens = total if total.positive?
+      hit = total.positive? ? "#{(100.0 * read / total).round}%" : "n/a"
+      Rails.logger.info("[wulin_agent] usage model=#{message.model || resolved_model} input=#{total} " \
+                        "cache_read=#{read} cache_write=#{written} hit=#{hit} output=#{tokens.output.to_i} " \
+                        "thinking=#{tokens.thinking.to_i}")
     end
 
     # ruby_llm sends both options as set. A model the registry says cannot
@@ -215,12 +263,7 @@ module WulinAgent
       "\n\nAvailable skills (call skill_read to load instructions):\n#{lines.join("\n")}"
     end
 
-    def scope_messages_for_completion!
-      chat.messages = limited_messages(chat.messages)
-    end
-
     def continue_agent_turn
-      scope_messages_for_completion!
       response = chat.complete { |chunk| emit_text_delta(chunk) }
       pause_for_approval! ? "" : response.content
     end
@@ -233,7 +276,7 @@ module WulinAgent
       pending = chat.awaiting_approval? ? chat.pending_approvals : []
       pending.each do |tool_call|
         emit_tool_call(tool_call)
-        spec = ToolRegistry.find(tool_call.name, @user)
+        spec = find_spec(tool_call.name)
         emit_tool_result(spec.execute(tool_call.arguments.to_h.stringify_keys, @user, approval_mode: @approval_mode))
       end
       pending.any?
@@ -263,7 +306,8 @@ module WulinAgent
           ArchiveService.enrich_message(
             msg[:content],
             archive_id: msg.dig(:metadata, "archive_id"),
-            user: @user
+            user: @user,
+            filename: msg.dig(:metadata, "archive_filename")
           )
         else
           msg[:content]
@@ -289,7 +333,8 @@ module WulinAgent
         call = calls[part["id"]]
         next unless call && results[call["id"]]
 
-        chat.add_message(role: :assistant, content: text.join("\n\n"), tool_calls: replayed_calls([call]))
+        chat.add_message(role: :assistant, content: text.join("\n\n"), tool_calls: replayed_calls([call]),
+          **replayed_reasoning(call))
         replay_tool_result!(chat, call, results[call["id"]])
         text = []
       end
@@ -308,18 +353,47 @@ module WulinAgent
 
     def replayed_calls(calls)
       calls.index_by { |call| call["id"] }.transform_values do |call|
-        RubyLLM::ToolCall.new(id: call["id"], name: call["name"], arguments: call["arguments"] || {})
+        RubyLLM::ToolCall.new(id: call["id"], name: call["name"], arguments: call["arguments"] || {},
+          thought_signature: reasoning_of(call)["thought_signature"])
       end
     end
 
+    # Replayed so the request matches the cached one. RubyLLM sends a signature
+    # back only to the provider named in the message's usage entry.
+    def replayed_reasoning(call)
+      reasoning = reasoning_of(call)
+      return {} if reasoning.empty?
+
+      producer = RubyLLM::Accounting::Usage::Entry.new(operation: :chat, provider: reasoning["provider"],
+        model: reasoning["model"], status: :succeeded)
+      {model: reasoning["model"], usage_entries: [producer], thinking: reasoning["thinking"],
+       thinking_signature: reasoning["thinking_signature"], raw_reasoning: reasoning["raw_reasoning"]}.compact
+    end
+
+    def reasoning_of(call)
+      call["reasoning"].present? ? JSON.parse(call["reasoning"]) : {}
+    end
+
+    # The reasoning before a call, kept as a JSON string: jsonb would reorder
+    # its keys.
+    def reasoning_for(tool_call)
+      message = chat.messages.reverse.find { |msg| msg.tool_calls&.key?(tool_call.id) }
+      producer = message&.ruby_llm_usage_entries&.reverse&.find(&:succeeded?)
+      reasoning = {thinking: message&.thinking&.text, thinking_signature: message&.thinking&.signature,
+                   raw_reasoning: message&.raw_reasoning, thought_signature: tool_call.thought_signature}.compact
+      return if reasoning.empty? || producer.nil?
+
+      reasoning.merge(provider: producer.provider, model: producer.model).to_json
+    end
+
     def replay_tool_result!(chat, call, tool_result)
-      chat.add_message(role: :tool, content: tool_result["result"].to_json, tool_call_id: call["id"])
+      chat.add_message(role: :tool, content: ToolAdapter.canonical(tool_result["result"]).to_json, tool_call_id: call["id"])
     end
 
     # Messages are immutable in ruby_llm 2, so the placeholder result is swapped
     # for a new message rather than edited.
     def replace_tool_result!(tool_call_id, result)
-      replacement = RubyLLM::Message.new(role: :tool, content: result.to_json, tool_call_id: tool_call_id)
+      replacement = RubyLLM::Message.new(role: :tool, content: ToolAdapter.canonical(result).to_json, tool_call_id: tool_call_id)
       index = chat.messages.index { |msg| msg.tool_result? && msg.tool_call_id == tool_call_id }
       if index
         messages = chat.messages.dup
@@ -330,20 +404,16 @@ module WulinAgent
       end
     end
 
-    def limited_messages(messages)
-      system, rest = messages.partition { |msg| msg.role == :system }
-      trimmed = rest.last(MAX_CONTEXT_MESSAGES)
-      trimmed.shift while trimmed.first&.tool_result?
-      system + trimmed
-    end
-
     def emit(event)
       @on_event&.call(event)
     end
 
     def emit_tool_call(tool_call)
       @current_tool_call = tool_call
-      emit(type: :tool_call, id: tool_call.id, name: tool_call.name, arguments: tool_call.arguments)
+      event = {type: :tool_call, id: tool_call.id, name: tool_call.name, arguments: tool_call.arguments}
+      reasoning = reasoning_for(tool_call)
+      event[:reasoning] = reasoning if reasoning
+      emit(event)
     end
 
     # Puts the outcome of an approval (the tool's result, a rejection or an
@@ -351,10 +421,35 @@ module WulinAgent
     # stored message can settle that call, and lets the model continue.
     def answer_pending_call(grant, result)
       emit(type: :tool_result, id: grant[:tool_call_id], name: grant[:tool], result: result)
+      # The call has been summarized away: the model cannot be sent an answer
+      # to it, so the outcome is only recorded.
+      unless chat.messages.any? { |msg| msg.tool_calls&.key?(grant[:tool_call_id]) }
+        emit(type: :done)
+        return ""
+      end
+
       replace_tool_result!(grant[:tool_call_id], result)
       response = continue_agent_turn
       emit(type: :done)
       response
+    end
+
+    # The result is the one ruby_llm sends next, so the notice is added to it
+    # in place, in the order it will be stored.
+    def notice_repeated_failures(name, result)
+      failed = result.is_a?(Hash) && result.key?("error")
+      @failures_in_a_row = if failed && name == @failing_tool
+        @failures_in_a_row.to_i + 1
+      else
+        (failed ? 1 : 0)
+      end
+      @failing_tool = failed ? name : nil
+      return if @failures_in_a_row < FAILURES_BEFORE_NOTICE
+
+      Rails.logger.warn("[wulin_agent] #{name} failed #{@failures_in_a_row} times in a row")
+      notice = "#{name} has failed #{@failures_in_a_row} times in a row. If the error says what is wrong, change the call; " \
+               "do not repeat a call that failed the same way. Otherwise try another way, or tell the user what failed."
+      result.replace(ToolAdapter.canonical(result.merge("notice" => notice)))
     end
 
     def emit_tool_result(result)
@@ -378,6 +473,7 @@ module WulinAgent
         payload[:approval_token] = issued.token
         payload[:approval_expires_at] = issued.expires_at.iso8601
       end
+      notice_repeated_failures(payload[:name], result)
       emit(payload)
       @current_tool_call = nil
     end

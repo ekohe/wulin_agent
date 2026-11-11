@@ -25,7 +25,9 @@ RSpec.describe WulinAgent::Runner do
 
   # A real RubyLLM::Chat whose model replies are scripted, so the conversation
   # loop, tool execution and approval pauses are ruby_llm's own. Each reply is
-  # {content:, chunks:, tool_calls: [{id:, name:, arguments:}]} or {raise:}.
+  # {content:, chunks:, tool_calls: [{id:, name:, arguments:}]} or {raise:};
+  # model, thinking, thinking_signature and raw_reasoning go on the message,
+  # with a usage entry naming the model as a provider's response would.
   # Returns the messages the model was asked with, one array per request;
   # the chats it built are in @chats.
   def script_model(*replies)
@@ -44,7 +46,10 @@ RSpec.describe WulinAgent::Runner do
 
           Array(reply[:chunks]).each { |text| block&.call(RubyLLM::Chunk.new(role: :assistant, content: text)) }
           calls = Array(reply[:tool_calls]).to_h { |call| [call[:id], RubyLLM::ToolCall.new(**call)] }
-          chat.add_message(role: :assistant, content: reply[:content].to_s, tool_calls: calls.presence)
+          produced = reply[:model] && [RubyLLM::Accounting::Usage::Entry.new(operation: :chat, provider: "anthropic",
+            model: reply[:model], status: :succeeded)]
+          chat.add_message(role: :assistant, content: reply[:content].to_s, tool_calls: calls.presence,
+            usage_entries: produced, **reply.slice(:model, :thinking, :thinking_signature, :raw_reasoning))
         end
       end
     end
@@ -186,6 +191,103 @@ RSpec.describe WulinAgent::Runner do
       end
     end
 
+    describe "prompt caching" do
+      def cached_chat(model, provider)
+        RubyLLM.chat(model: model, provider: provider, assume_model_exists: true).tap do |chat|
+          allow(chat).to receive(:with_caching).and_call_original
+        end
+      end
+
+      it "leaves OpenAI's own caching and routing as they are, even with a conversation key" do
+        chat = cached_chat("gpt-6-luna", :openai)
+
+        described_class.new(user: admin, cache_key: "wulin_agent:conversation:7").send(:apply_prompt_caching, chat)
+
+        expect(chat).not_to have_received(:with_caching)
+        expect(chat.headers).to be_blank
+      end
+
+      it "asks Anthropic to cache, without the key it refuses" do
+        chat = cached_chat("claude-sonnet-5-5", :anthropic)
+
+        described_class.new(user: admin, cache_key: "k").send(:apply_prompt_caching, chat)
+
+        expect(chat).to have_received(:with_caching).with(ttl: "1h")
+      end
+
+      it "keeps an OpenRouter conversation on one upstream and marks only an Anthropic model for caching" do
+        key = RubyLLM.config.openrouter_api_key
+        RubyLLM.config.openrouter_api_key = "test-key"
+        claude = cached_chat("anthropic/claude-sonnet-5-5", :openrouter)
+        gpt = cached_chat("openai/gpt-6-luna", :openrouter)
+        runner = described_class.new(user: admin, cache_key: "wulin_agent:conversation:7")
+
+        runner.send(:apply_prompt_caching, claude)
+        runner.send(:apply_prompt_caching, gpt)
+
+        expect(claude).to have_received(:with_caching).with(ttl: "1h")
+        expect(gpt).not_to have_received(:with_caching)
+        expect([claude.headers, gpt.headers]).to all(eq("x-session-id" => "wulin_agent:conversation:7"))
+        unkeyed = cached_chat("openai/gpt-6-luna", :openrouter)
+        described_class.new(user: admin).send(:apply_prompt_caching, unkeyed)
+        expect(unkeyed.headers).to be_blank
+      ensure
+        RubyLLM.config.openrouter_api_key = key
+      end
+
+      it "marks the end of the instructions for Anthropic only, kept as long" do
+        script_model({content: "ok"}, {content: "ok"})
+
+        described_class.new(user: admin, model: "claude-sonnet-5-5").run("hi")
+        described_class.new(user: admin, model: "gpt-6-luna").run("hi")
+
+        claude, gpt = @chats.map { |chat| chat.messages.find { |m| m.role == :system } }
+        expect(claude.cache_until_here?).to be(true)
+        expect(claude.cache_ttl).to eq("1h")
+        expect(gpt.cache_until_here?).to be(false)
+      end
+
+      it "logs each response's input read from and written to the cache" do
+        allow(Rails.logger).to receive(:info)
+        tokens = RubyLLM::Tokens.new(input: 100, cache_read: 800, cache_write: 100, output: 20)
+        message = RubyLLM::Message.new(role: :assistant, content: "ok", model: "gpt-6-luna", tokens: tokens)
+
+        runner = described_class.new(user: admin)
+        runner.send(:log_usage, message)
+
+        expect(runner.input_tokens).to eq(1000)
+        expect(Rails.logger).to have_received(:info)
+          .with("[wulin_agent] usage model=gpt-6-luna input=1000 cache_read=800 cache_write=100 hit=80% output=20 thinking=0")
+      end
+    end
+
+    it "tells the model when one tool has failed three times in a row, and leaves the next step to it" do
+      failing = ->(id) { {content: "", tool_calls: [{id: id, name: "get_columns", arguments: {}}]} }
+      requests = script_model(failing.call("c1"), failing.call("c2"), failing.call("c3"), failing.call("c4"),
+        {content: "I could not read the columns."})
+
+      reply = described_class.new(user: admin).run("Show the columns")
+
+      expect(reply).to eq("I could not read the columns.")
+      expect(@chats.first).not_to have_received(:with_tool_options).with(choice: :none)
+      expect(tool_message(requests.last, "c2")).not_to have_key("notice")
+      expect(tool_message(requests.last, "c3")["notice"]).to start_with("get_columns has failed 3 times in a row.")
+      expect(tool_message(requests.last, "c4")["notice"]).to start_with("get_columns has failed 4 times in a row.")
+    end
+
+    it "counts again once another tool is called" do
+      calls = [{content: "", tool_calls: [{id: "c1", name: "get_columns", arguments: {}}]},
+        {content: "", tool_calls: [{id: "c2", name: "get_columns", arguments: {}}]},
+        {content: "", tool_calls: [{id: "c3", name: "read_record", arguments: {}}]},
+        {content: "", tool_calls: [{id: "c4", name: "get_columns", arguments: {}}]},
+        {content: "Done."}]
+      requests = script_model(*calls)
+
+      described_class.new(user: admin).run("Show the columns")
+
+      expect(%w[c1 c2 c3 c4].map { |id| tool_message(requests.last, id)["notice"] }).to all(be_nil)
+    end
+
     it "replays a stored turn one round per tool call, in the order it happened" do
       history = [
         {role: :user, content: "How many people?"},
@@ -290,16 +392,15 @@ RSpec.describe WulinAgent::Runner do
       ])
     end
 
-    it "keeps the system prompt and only the last #{described_class::MAX_CONTEXT_MESSAGES} history messages" do
-      history = (1..(described_class::MAX_CONTEXT_MESSAGES + 2)).map { |i| {role: :user, content: "msg #{i}"} }
+    it "sends the system prompt and the whole history it was given" do
+      history = (1..60).map { |i| {role: :user, content: "msg #{i}"} }
       requests = script_model({content: "ok"})
 
       described_class.new(user: admin, history: history).run("next")
 
       asked = requests.first
       expect(asked.first.role).to eq(:system)
-      expect(asked.drop(1).map(&:content))
-        .to eq(history.last(described_class::MAX_CONTEXT_MESSAGES).map { |m| m[:content] } + ["next"])
+      expect(asked.drop(1).map(&:content)).to eq(history.map { |m| m[:content] } + ["next"])
     end
 
     it "yields text_delta and done events when a block is given" do
@@ -316,6 +417,37 @@ RSpec.describe WulinAgent::Runner do
           {type: :done}
         ]
       )
+    end
+
+    it "replays a stored tool turn as the bytes the model was sent, so its prompt cache still matches" do
+      conversation = WulinAgent::Conversation.create!(user: admin)
+      sent = ->(messages) {
+        messages.map do |m|
+          [m.role, m.content.to_s, m.tool_calls&.values&.map { |c| [c.id, c.name, c.arguments.to_json, c.thought_signature] },
+            m.model, m.thinking&.text, m.thinking&.signature, m.raw_reasoning.to_json,
+            m.ruby_llm_usage_entries.map { |entry| [entry.provider, entry.model, entry.status] }]
+        end
+      }
+      first_turn = script_model(
+        {tool_calls: [{id: "call_1", name: "list_records", arguments: {"offset" => 0, "controller" => "people"},
+                       thought_signature: "sig-g"}],
+         model: "claude-sonnet-5-5", thinking: "", thinking_signature: "sig-a",
+         raw_reasoning: {"anthropic" => [{"type" => "redacted_thinking", "data" => "sig-a"}]}},
+        {content: "There are 0 people."}
+      )
+      writer = WulinAgent::DataStreamWriter.new(StringIO.new)
+      conversation.messages.create!(role: "user", content: "How many people?")
+      reply = described_class.new(user: admin).run("How many people?") { |event| writer.write(event) }
+      conversation.messages.create!(role: "assistant", content: reply, metadata: writer.metadata)
+
+      second_turn = script_model({content: "OK"})
+      described_class.new(user: admin, history: conversation.reload.history_for_runner).run("Thanks")
+
+      live = sent.call(first_turn.last)
+      expect(sent.call(second_turn.first).first(live.size)).to eq(live)
+      expect(live[-2].values_at(2, 3, 5, 6)).to eq([[["call_1", "list_records", '{"offset":0,"controller":"people"}', "sig-g"]],
+        "claude-sonnet-5-5", "sig-a", '{"anthropic":[{"type":"redacted_thinking","data":"sig-a"}]}'])
+      expect(live.last[1]).to start_with('{"rows":[],"count":50,')
     end
 
     it "runs a read tool and yields correlated tool_call and tool_result events" do
@@ -358,6 +490,32 @@ RSpec.describe WulinAgent::Runner do
   end
 
   describe "#run_approved" do
+    it "runs an approved call to a conversation's own tool, as confirm_all asks for every tool" do
+      conversation = WulinAgent::Conversation.create!(user: admin)
+      file = conversation.messages.create!(role: "user", content: "see", metadata: {"archive_id" => "a1", "archive_filename" => "f.md"})
+      allow(WulinAgent::ArchiveService).to receive(:available?).and_return(true)
+      allow(WulinAgent::ArchiveService).to receive(:build_context).and_return("text" => "file text")
+      arguments = {"message_id" => file.id}
+      token = WulinAgent::Approvals.issue!(tool: "read_attachment", params: arguments, user_id: admin.id, tool_call_id: "call_1").token
+      requests = script_model({content: "Read."})
+
+      described_class.new(user: admin, approval_mode: :confirm_all, conversation: conversation,
+        history: paused_turn("call_1", "read_attachment", arguments, token)).run_approved(token: token)
+
+      expect(tool_message(requests.first, "call_1")).to include("text" => "file text")
+    end
+
+    it "records the answer to a call that was summarized away, without asking the model" do
+      token = WulinAgent::Approvals.issue!(tool: "destroy_record", params: {}, user_id: admin.id, tool_call_id: "call_old").token
+      script_model
+
+      events = []
+      response = described_class.new(user: admin, history: [{role: :user, content: "later"}]).run_rejected(token: token) { |event| events << event }
+
+      expect(response).to eq("")
+      expect(events.map { |event| event[:type] }).to eq([:tool_result, :done])
+    end
+
     it "executes the approved tool and streams the follow-up response" do
       alice = Person.create!(first_name: "Alice", last_name: "Martin")
       arguments = {"controller" => "people", "id" => alice.id}

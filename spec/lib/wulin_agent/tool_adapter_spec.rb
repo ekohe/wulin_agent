@@ -12,6 +12,22 @@ RSpec.describe WulinAgent::ToolAdapter do
     load_dummy_grids
   end
 
+  describe ".canonical" do
+    it "orders every hash's keys as jsonb does, keeping arrays in order and the hash's class" do
+      value = ActiveSupport::HashWithIndifferentAccess.new("rows" => [{"b" => 1, "a" => 2}, 3], "count" => 1)
+
+      canonical = described_class.canonical(value)
+
+      expect(canonical.to_json).to eq('{"rows":[{"a":2,"b":1},3],"count":1}')
+      expect(canonical).to be_a(ActiveSupport::HashWithIndifferentAccess)
+      expect(canonical[:count]).to eq(1)
+    end
+
+    it "sends a whole float too large to print in full as the integer jsonb returns" do
+      expect(described_class.canonical("a" => 1.0e16, "b" => 2.0, "c" => 1.0e-5).to_json).to eq('{"a":10000000000000000,"b":2.0,"c":0.00001}')
+    end
+  end
+
   describe ".build" do
     it "wraps each ToolSpec as a RubyLLM::Tool" do
       specs = WulinAgent::ToolRegistry.for(admin)

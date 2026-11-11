@@ -119,7 +119,9 @@ CREATE TABLE public.agent_conversations (
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
     status character varying DEFAULT 'idle'::character varying NOT NULL,
-    running_started_at timestamp without time zone
+    running_started_at timestamp without time zone,
+    context_start_message_id bigint,
+    context_summary text
 );
 
 
@@ -1185,6 +1187,7 @@ ALTER TABLE ONLY public.agent_messages
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261111120000'),
 ('20261008065342'),
 ('20260821120000'),
 ('20260721082348'),

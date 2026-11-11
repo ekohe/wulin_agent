@@ -6,7 +6,7 @@ RSpec.describe WulinAgent::ConversationsController, type: :controller do
   routes { Rails.application.routes }
 
   let(:user) { User.create!(email: "agent-#{SecureRandom.hex(4)}@example.com", admin: true) }
-  let(:runner) { instance_double(WulinAgent::Runner) }
+  let(:runner) { instance_double(WulinAgent::Runner, input_tokens: 1234) }
 
   before do
     load_dummy_grids
@@ -67,6 +67,33 @@ RSpec.describe WulinAgent::ConversationsController, type: :controller do
       }.not_to change(WulinAgent::Conversation, :count)
 
       expect(conversation.messages.count).to eq(2)
+    end
+
+    it "stores what the turn's last request cost, and compacts the conversation once that passes the budget" do
+      stub_runner_run
+      allow(WulinAgent.config).to receive(:context_token_budget).and_return(1000)
+      summarizer = instance_double(RubyLLM::Chat, ask: instance_double(RubyLLM::Message, content: "so far"))
+      allow(summarizer).to receive(:with_instructions).and_return(summarizer)
+      allow(RubyLLM).to receive(:chat).and_return(summarizer)
+      conversation = WulinAgent::Conversation.create!(user: user)
+      4.times { |i| conversation.messages.create!(role: i.even? ? "user" : "assistant", content: "old #{i}") }
+
+      post :create, params: {conversation_id: conversation.id, message: "one"}
+      expect(conversation.reload.context_start_message_id).to be_nil
+      expect(conversation.messages.where(role: "assistant").last.metadata["input_tokens"]).to eq(1234)
+
+      post :create, params: {conversation_id: conversation.id, message: "two"}
+      expect(conversation.reload.context_summary).to eq("so far")
+      expect(conversation.messages.find(conversation.context_start_message_id)).to have_attributes(role: "user", content: "two")
+      expect(WulinAgent::Runner).to have_received(:new).with(hash_including(history: [
+        {role: :user, content: "#{WulinAgent::Conversation::SUMMARY_INTRODUCTION}\n\nso far"},
+        {role: :assistant, content: WulinAgent::Conversation::SUMMARY_ACKNOWLEDGEMENT}
+      ]))
+
+      get :show, params: {id: conversation.id}
+      payload = JSON.parse(response.body)
+      expect(payload["context_start_message_id"]).to eq(conversation.context_start_message_id)
+      expect(payload["messages"].size).to eq(8)
     end
 
     it "streams a data-stream response" do
@@ -194,6 +221,16 @@ RSpec.describe WulinAgent::ConversationsController, type: :controller do
       JSON.parse(response.body).find { |item| item["id"] == conversation.id }["status"]
     end
 
+    it "refuses a new message while a request still awaits the user's answer" do
+      issued = WulinAgent::Approvals.issue!(tool: "destroy_record", params: {}, user_id: user.id, tool_call_id: "call_1")
+      conversation = paused_conversation(issued.token)
+
+      post :create, params: {conversation_id: conversation.id, message: "something else"}
+
+      expect(response).to have_http_status(:conflict)
+      expect(conversation.messages.count).to eq(2)
+    end
+
     it "lists a conversation paused on a request the user can still answer as awaiting approval, until when" do
       issued = WulinAgent::Approvals.issue!(tool: "destroy_record", params: {}, user_id: user.id, tool_call_id: "call_1")
       conversation = paused_conversation(issued.token)
@@ -257,6 +294,27 @@ RSpec.describe WulinAgent::ConversationsController, type: :controller do
       expect(payload["status"]).to eq("idle")
       expect(payload["messages"].size).to eq(2)
       expect(payload["messages"].last["metadata"]).to eq({"tool_calls" => []})
+    end
+
+    it "says which attachments can no longer be read" do
+      conversation = WulinAgent::Conversation.create!(user: user)
+      conversation.messages.create!(role: "user", content: "see", metadata: {"archive_id" => "gone"})
+
+      get :show, params: {id: conversation.id}
+
+      expect(JSON.parse(response.body)["messages"].last["metadata"]).to include("archive_unavailable" => true)
+    end
+
+    it "leaves a call's stored reasoning out of the payload" do
+      conversation = WulinAgent::Conversation.create!(user: user)
+      call = {"id" => "c1", "name" => "list_grids", "arguments" => {}}
+      conversation.messages.create!(role: "assistant", content: "Done",
+        metadata: {"tool_calls" => [call.merge("reasoning" => '{"thinking":"private"}')], "tool_results" => []})
+
+      get :show, params: {id: conversation.id}
+
+      expect(JSON.parse(response.body)["messages"].last["metadata"]).to eq("tool_calls" => [call], "tool_results" => [])
+      expect(conversation.messages.last.metadata["tool_calls"].first).to include("reasoning")
     end
 
     it "does not expose another user's conversation" do

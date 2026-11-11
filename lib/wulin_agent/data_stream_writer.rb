@@ -83,7 +83,9 @@ module WulinAgent
       name = event[:name]
       arguments = event[:arguments] || {}
 
-      @tool_calls << {id: id, name: name, arguments: arguments}
+      call = {id: id, name: name, arguments: arguments}
+      call[:reasoning] = event[:reasoning] if event[:reasoning]
+      @tool_calls << call
       @parts << {type: "tool_call", id: id}
 
       write_line("b", {toolCallId: id, toolName: name}.to_json)

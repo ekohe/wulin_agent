@@ -68,7 +68,8 @@ The engine appends its migrations to the host's, so a plain
 
 creates:
 
-* +agent_conversations+ — chat sessions (+approval_mode+ per conversation)
+* +agent_conversations+ — chat sessions (+approval_mode+ per conversation, and
+  where the context the model reads starts, with a summary of what came before)
 * +agent_messages+ — user/assistant turns (+metadata+ for tool calls, +rating+)
 * +agent_knowledge+ — domain glossary and schema mappings
 * +agent_skills+ — reusable playbooks distilled from successful tasks
@@ -77,7 +78,11 @@ creates:
 
 Apps that copied the migrations with the old +wulin_agent_engine:install:migrations+
 keep their copies: the engine does not append its own while any
-+db/migrate/*.wulin_agent_engine.rb+ exists.
++db/migrate/*.wulin_agent_engine.rb+ exists. Such an app copies the new ones after
+each upgrade, then migrates:
+
+  bin/rails wulin_agent_engine:install:migrations
+  bin/rails db:migrate
 
 +agent_conversations+ stores +user_id+ as a plain integer (no foreign key), consistent
 with other Wulin apps that use OAuth users without a local +users+ table.
@@ -209,6 +214,35 @@ container reads +.env+, not your shell. The other settings live in
 
 Apps built by Wulin Studio ship without a key until the platform can pass
 secrets to a generated app.
+
+=== Context, prompt caching and limits
+
+Every request repeats the tools and system prompt, then the conversation so
+far, and providers bill the part that matches their prompt cache at a fraction
+of the price. The agent keeps that start stable:
+
+* Anthropic models (direct or through OpenRouter) get cache marks, kept for an
+  hour; OpenRouter gets the conversation as a session id, so it stays on one
+  upstream; OpenAI and Gemini cache on their own.
+* The conversation is sent whole until a request would pass
+  +context_token_budget+. Then the earlier messages are summarized once, and
+  the summary is sent in their place; the page still shows every message.
+* Files attached before the summary can be read back with the +read_attachment+
+  tool while they are on the app server's disk (+tmp/wulin_agent/archives+):
+  an upload deletes those older than an hour. With several app servers, a file
+  is only on the one that received it. An attachment that can no longer be
+  read is shown as unavailable, and the model is told to ask for it again.
+* When one tool fails 3 times in a row, its result says so, and the model
+  decides: change the call, try another way, or tell the user what failed.
+* A new message while a request awaits approval is refused with 409.
+
+  WulinAgent.setup do |config|
+    config.context_token_budget = 100_000  # input tokens per request (default)
+  end
+
+Each model response logs its input and how much of it was read from the cache:
+
+  [wulin_agent] usage model=claude-sonnet-5-5 input=17195 cache_read=16778 cache_write=413 hit=98% ...
 
 === Assets
 

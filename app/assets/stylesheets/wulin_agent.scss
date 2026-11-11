@@ -783,6 +783,10 @@ nav ul.right .wulin-agent-toggle-slot {
   color: var(--wulin-agent-text-muted);
 }
 
+.wulin-agent-message__attachment--unavailable .wulin-agent-message__attachment-label {
+  color: var(--wulin-agent-text-muted);
+}
+
 .wulin-agent-message__attachment--error {
   border-color: var(--wulin-agent-error-line);
 }

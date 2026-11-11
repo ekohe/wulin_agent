@@ -42,6 +42,15 @@ module WulinAgent
         FileUtils.rm_rf(storage_root) if Dir.exist?(storage_root)
       end
 
+      # Whether the archive can still be read: it is the user's and still on
+      # this server (a later upload deletes those older than TTL).
+      def available?(archive_id:, user:)
+        authorize!(archive_id, user)
+        true
+      rescue ArchiveError
+        false
+      end
+
       def build_context(archive_id:, user:)
         meta, root = authorize!(archive_id, user)
         files = meta.fetch("files")
@@ -106,12 +115,18 @@ module WulinAgent
         }
       end
 
-      def enrich_message(message, archive_id:, user:)
+      def enrich_message(message, archive_id:, user:, filename: nil)
         return message.to_s if archive_id.blank?
 
         context = build_context(archive_id: archive_id, user: user)
         log_inject_context(archive_id, context)
-        return message.to_s if context["error"]
+        if context["error"]
+          return message.to_s if available?(archive_id: archive_id, user: user)
+
+          # Said, so the model does not look for a file that is gone.
+          note = "[#{filename.presence || "The attached file"} is no longer available: ask the user to attach it again.]"
+          return [message.to_s.strip.presence, note].compact.join("\n\n")
+        end
 
         user_part = message.to_s.strip
         archive_text = context["text"]
@@ -245,7 +260,8 @@ module WulinAgent
         clean = path.to_s.tr("\\", "/").delete_prefix("/")
         return nil if clean.empty?
         return nil if clean.include?("..")
-        return nil unless clean.match?(/\A[\w.\-\/]+\z/)
+        # Letters and digits of any script, spaces and parentheses: file names as people save them.
+        return nil unless clean.match?(/\A[\p{L}\p{M}\p{N}_.\-\/ ()]+\z/)
 
         clean
       end
