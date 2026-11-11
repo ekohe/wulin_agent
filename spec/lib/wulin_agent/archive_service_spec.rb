@@ -192,4 +192,19 @@ RSpec.describe WulinAgent::ArchiveService do
         .to eq("what does it say?\n\n[plan.md is no longer available: ask the user to attach it again.]")
     end
   end
+
+  describe "a text file's name" do
+    it "keeps letters of any script, spaces and parentheses" do
+      file = Rack::Test::UploadedFile.new(StringIO.new("<p>ok</p>"), "text/html", original_filename: "Résumé rapport (1).html")
+
+      result = described_class.upload(file: file, user: user)
+
+      expect(result["files"]).to eq([{"path" => "Résumé rapport (1).html", "size" => 9}])
+    end
+
+    it "still refuses a path that leaves the archive" do
+      expect(described_class.send(:normalize_path, "../a.txt")).to be_nil
+      expect(described_class.send(:normalize_path, "a/../../b.txt")).to be_nil
+    end
+  end
 end

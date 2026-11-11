@@ -260,7 +260,8 @@ module WulinAgent
         clean = path.to_s.tr("\\", "/").delete_prefix("/")
         return nil if clean.empty?
         return nil if clean.include?("..")
-        return nil unless clean.match?(/\A[\w.\-\/]+\z/)
+        # Letters and digits of any script, spaces and parentheses: file names as people save them.
+        return nil unless clean.match?(/\A[\p{L}\p{M}\p{N}_.\-\/ ()]+\z/)
 
         clean
       end
