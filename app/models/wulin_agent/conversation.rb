@@ -41,14 +41,46 @@ module WulinAgent
       approval_mode.to_sym
     end
 
-    def history_for_runner(limit: WulinAgent::Runner::MAX_CONTEXT_MESSAGES, exclude_last: false)
-      scope = messages.chronological.to_a
+    # The summary goes as a user/assistant pair of its own.
+    SUMMARY_INTRODUCTION = "Summary of this conversation so far, written when its earlier messages were set aside:"
+    SUMMARY_ACKNOWLEDGEMENT = "Understood. I will continue from there."
+
+    # The summary of what came before the context's start, then the messages from it.
+    def history_for_runner(exclude_last: false)
+      scope = context_messages
       scope = scope[0...-1] if exclude_last && scope.any?
-      scope.last(limit).map do |message|
+      summary_turn + scope.map do |message|
         entry = {role: message.role.to_sym, content: message.content}
         entry[:metadata] = message.metadata if message.metadata.present?
         entry
       end
+    end
+
+    def context_messages
+      scope = messages.chronological
+      scope = scope.where(id: context_start_message_id..) if context_start_message_id
+      scope.to_a
+    end
+
+    private
+
+    def summary_turn
+      text = [context_summary.presence, attachment_index].compact.join("\n\n")
+      return [] if text.empty?
+
+      [{role: :user, content: "#{SUMMARY_INTRODUCTION}\n\n#{text}"}, {role: :assistant, content: SUMMARY_ACKNOWLEDGEMENT}]
+    end
+
+    # Written here, not by the summarizer, so no attachment goes unlisted.
+    def attachment_index
+      return unless context_start_message_id
+
+      attached = messages.chronological.where(role: "user", id: ...context_start_message_id)
+        .select { |message| message.metadata["archive_id"].present? }
+      return if attached.empty?
+
+      lines = attached.map { |message| "- #{message.metadata["archive_filename"].presence || "attachment"} (message_id: #{message.id})" }
+      "Files attached earlier (read_attachment reads them back):\n#{lines.join("\n")}"
     end
   end
 end

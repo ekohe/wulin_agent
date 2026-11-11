@@ -13,7 +13,11 @@ module WulinAgent
     # When true, list_records keeps sql/query metadata in the JSON response.
     attr_accessor :list_records_debug_metadata
 
+    # Input tokens a request may reach before earlier messages are summarized.
+    attr_accessor :context_token_budget
+
     def initialize
+      @context_token_budget = 100_000
       @extra_tool_builders = []
       @toolbar_enabled = true
       @mcp_allowed_hosts = []

@@ -6,23 +6,26 @@ require "wulin_agent/tool_registry"
 
 module WulinAgent
   class Runner
-    MAX_CONTEXT_MESSAGES = 20
-
     # Anthropic's default of 5 minutes is shorter than a pause between turns.
     ANTHROPIC_CACHE_TTL = "1h"
 
+    # The last request's input tokens, for ContextCompactor.
+    attr_reader :input_tokens
+
+    # history: sent whole; Conversation#history_for_runner decides where it starts.
     # cache_key: keeps a conversation on one OpenRouter upstream and its cache.
-    def initialize(user:, model: nil, approval_mode: :confirm_writes, history: [], cache_key: nil)
+    # conversation: lets the model read back its earlier attachments.
+    def initialize(user:, model: nil, approval_mode: :confirm_writes, history: [], cache_key: nil, conversation: nil)
       @user = user
       @model = model
       @approval_mode = approval_mode
       @history = history
       @cache_key = cache_key
+      @conversation = conversation
     end
 
     def run(message, archive_id: nil, &block)
       @on_event = block
-      scope_messages_for_completion!
       payload = ArchiveService.enrich_message(message, archive_id: archive_id, user: @user)
       response = chat.ask(payload) { |chunk| emit_text_delta(chunk) }
       paused = pause_for_approval!
@@ -38,19 +41,14 @@ module WulinAgent
       return answer_pending_call(claim.grant, Approvals.expiry_result(tool: claim.grant[:tool])) if claim.expired?
 
       grant = claim.grant
-      spec = ToolRegistry.find(grant[:tool], @user)
+      spec = find_spec(grant[:tool])
       # Gone since the pause, its grid permission revoked or the tool removed.
       return answer_pending_call(grant, {"error" => "#{grant[:tool]} is no longer available to you, so it did not run."}) unless spec
 
       raw = params || grant[:params] || {}
       raw = raw.to_unsafe_h if raw.respond_to?(:to_unsafe_h)
       final_params = raw.deep_stringify_keys
-      result = spec.execute(
-        final_params,
-        @user,
-        approval_mode: @approval_mode,
-        approved: true
-      )
+      result = spec.execute(final_params, @user, approval_mode: @approval_mode, approved: true)
 
       answer_pending_call(grant, result)
     ensure
@@ -75,7 +73,7 @@ module WulinAgent
 
     def tools
       @tools ||= ToolAdapter.build(
-        ToolRegistry.for(@user),
+        ToolRegistry.for(@user) + conversation_specs,
         user: @user,
         approval_mode: @approval_mode
       )
@@ -91,6 +89,15 @@ module WulinAgent
     end
 
     private
+
+    # The tools of this conversation, outside the registry.
+    def conversation_specs
+      @conversation_specs ||= @conversation ? AttachmentTools.build(@conversation) : []
+    end
+
+    def find_spec(name)
+      ToolRegistry.find(name, @user) || conversation_specs.find { |spec| spec.name == name }
+    end
 
     def chat
       @chat ||= build_chat
@@ -135,6 +142,7 @@ module WulinAgent
       tokens = message.tokens
       read, written = tokens.cache_read.to_i, tokens.cache_write.to_i
       total = tokens.input.to_i + read + written
+      @input_tokens = total if total.positive?
       hit = total.positive? ? "#{(100.0 * read / total).round}%" : "n/a"
       Rails.logger.info("[wulin_agent] usage model=#{message.model || resolved_model} input=#{total} " \
                         "cache_read=#{read} cache_write=#{written} hit=#{hit} output=#{tokens.output.to_i} " \
@@ -250,12 +258,7 @@ module WulinAgent
       "\n\nAvailable skills (call skill_read to load instructions):\n#{lines.join("\n")}"
     end
 
-    def scope_messages_for_completion!
-      chat.messages = limited_messages(chat.messages)
-    end
-
     def continue_agent_turn
-      scope_messages_for_completion!
       response = chat.complete { |chunk| emit_text_delta(chunk) }
       pause_for_approval! ? "" : response.content
     end
@@ -268,7 +271,7 @@ module WulinAgent
       pending = chat.awaiting_approval? ? chat.pending_approvals : []
       pending.each do |tool_call|
         emit_tool_call(tool_call)
-        spec = ToolRegistry.find(tool_call.name, @user)
+        spec = find_spec(tool_call.name)
         emit_tool_result(spec.execute(tool_call.arguments.to_h.stringify_keys, @user, approval_mode: @approval_mode))
       end
       pending.any?
@@ -365,13 +368,6 @@ module WulinAgent
       end
     end
 
-    def limited_messages(messages)
-      system, rest = messages.partition { |msg| msg.role == :system }
-      trimmed = rest.last(MAX_CONTEXT_MESSAGES)
-      trimmed.shift while trimmed.first&.tool_result?
-      system + trimmed
-    end
-
     def emit(event)
       @on_event&.call(event)
     end
@@ -386,6 +382,13 @@ module WulinAgent
     # stored message can settle that call, and lets the model continue.
     def answer_pending_call(grant, result)
       emit(type: :tool_result, id: grant[:tool_call_id], name: grant[:tool], result: result)
+      # The call has been summarized away: the model cannot be sent an answer
+      # to it, so the outcome is only recorded.
+      unless chat.messages.any? { |msg| msg.tool_calls&.key?(grant[:tool_call_id]) }
+        emit(type: :done)
+        return ""
+      end
+
       replace_tool_result!(grant[:tool_call_id], result)
       response = continue_agent_turn
       emit(type: :done)

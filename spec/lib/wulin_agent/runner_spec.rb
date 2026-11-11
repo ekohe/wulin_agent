@@ -247,8 +247,10 @@ RSpec.describe WulinAgent::Runner do
         tokens = RubyLLM::Tokens.new(input: 100, cache_read: 800, cache_write: 100, output: 20)
         message = RubyLLM::Message.new(role: :assistant, content: "ok", model: "gpt-6-luna", tokens: tokens)
 
-        described_class.new(user: admin).send(:log_usage, message)
+        runner = described_class.new(user: admin)
+        runner.send(:log_usage, message)
 
+        expect(runner.input_tokens).to eq(1000)
         expect(Rails.logger).to have_received(:info)
           .with("[wulin_agent] usage model=gpt-6-luna input=1000 cache_read=800 cache_write=100 hit=80% output=20 thinking=0")
       end
@@ -358,16 +360,15 @@ RSpec.describe WulinAgent::Runner do
       ])
     end
 
-    it "keeps the system prompt and only the last #{described_class::MAX_CONTEXT_MESSAGES} history messages" do
-      history = (1..(described_class::MAX_CONTEXT_MESSAGES + 2)).map { |i| {role: :user, content: "msg #{i}"} }
+    it "sends the system prompt and the whole history it was given" do
+      history = (1..60).map { |i| {role: :user, content: "msg #{i}"} }
       requests = script_model({content: "ok"})
 
       described_class.new(user: admin, history: history).run("next")
 
       asked = requests.first
       expect(asked.first.role).to eq(:system)
-      expect(asked.drop(1).map(&:content))
-        .to eq(history.last(described_class::MAX_CONTEXT_MESSAGES).map { |m| m[:content] } + ["next"])
+      expect(asked.drop(1).map(&:content)).to eq(history.map { |m| m[:content] } + ["next"])
     end
 
     it "yields text_delta and done events when a block is given" do
@@ -426,6 +427,31 @@ RSpec.describe WulinAgent::Runner do
   end
 
   describe "#run_approved" do
+    it "runs an approved call to a conversation's own tool, as confirm_all asks for every tool" do
+      conversation = WulinAgent::Conversation.create!(user: admin)
+      file = conversation.messages.create!(role: "user", content: "see", metadata: {"archive_id" => "a1", "archive_filename" => "f.md"})
+      allow(WulinAgent::ArchiveService).to receive(:build_context).and_return("text" => "file text")
+      arguments = {"message_id" => file.id}
+      token = WulinAgent::Approvals.issue!(tool: "read_attachment", params: arguments, user_id: admin.id, tool_call_id: "call_1").token
+      requests = script_model({content: "Read."})
+
+      described_class.new(user: admin, approval_mode: :confirm_all, conversation: conversation,
+        history: paused_turn("call_1", "read_attachment", arguments, token)).run_approved(token: token)
+
+      expect(tool_message(requests.first, "call_1")).to include("text" => "file text")
+    end
+
+    it "records the answer to a call that was summarized away, without asking the model" do
+      token = WulinAgent::Approvals.issue!(tool: "destroy_record", params: {}, user_id: admin.id, tool_call_id: "call_old").token
+      script_model
+
+      events = []
+      response = described_class.new(user: admin, history: [{role: :user, content: "later"}]).run_rejected(token: token) { |event| events << event }
+
+      expect(response).to eq("")
+      expect(events.map { |event| event[:type] }).to eq([:tool_result, :done])
+    end
+
     it "executes the approved tool and streams the follow-up response" do
       alice = Person.create!(first_name: "Alice", last_name: "Martin")
       arguments = {"controller" => "people", "id" => alice.id}

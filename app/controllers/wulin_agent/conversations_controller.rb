@@ -124,6 +124,8 @@ module WulinAgent
       {
         id: conversation.id,
         approval_mode: conversation.approval_mode,
+        # The model reads earlier messages only as a summary.
+        context_start_message_id: conversation.context_start_message_id,
         **status_fields(conversation),
         messages: conversation.messages.chronological.map do |message|
           {id: message.id, role: message.role, content: message.content, metadata: message.metadata, rating: message.rating}
@@ -143,12 +145,15 @@ module WulinAgent
       runner_history = nil
       if action_name == "create"
         return head :unprocessable_entity unless create_turn_valid?
+        # A turn waiting on an approval is not over; the client answers it first.
+        return head :conflict if approval_deadline(conversation)
 
         conversation.messages.create!(
           role: "user",
           content: message_param,
           metadata: user_message_metadata
         )
+        WulinAgent::ContextCompactor.new(conversation).call
         runner_history = conversation.history_for_runner(exclude_last: true)
       end
 
@@ -183,7 +188,8 @@ module WulinAgent
 
       @assistant_message.update!(
         content: writer.assistant_text.presence || assistant_content.to_s,
-        metadata: writer.metadata
+        # What the turn's last request cost, for ContextCompactor.
+        metadata: writer.metadata.merge({"input_tokens" => runner.input_tokens}.compact)
       )
       stream_write { writer.write_message_saved(@assistant_message.id) }
     rescue => e
@@ -299,6 +305,7 @@ module WulinAgent
         user: current_user,
         approval_mode: conversation.approval_mode_sym,
         history: history || conversation.history_for_runner,
+        conversation: conversation,
         cache_key: "wulin_agent:conversation:#{conversation.id}"
       )
     end
