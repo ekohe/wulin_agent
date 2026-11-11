@@ -8,11 +8,16 @@ module WulinAgent
   class Runner
     MAX_CONTEXT_MESSAGES = 20
 
-    def initialize(user:, model: nil, approval_mode: :confirm_writes, history: [])
+    # Anthropic's default of 5 minutes is shorter than a pause between turns.
+    ANTHROPIC_CACHE_TTL = "1h"
+
+    # cache_key: keeps a conversation on one OpenRouter upstream and its cache.
+    def initialize(user:, model: nil, approval_mode: :confirm_writes, history: [], cache_key: nil)
       @user = user
       @model = model
       @approval_mode = approval_mode
       @history = history
+      @cache_key = cache_key
     end
 
     def run(message, archive_id: nil, &block)
@@ -96,14 +101,44 @@ module WulinAgent
 
       chat = RubyLLM.chat(**WulinAgent.chat_options(resolved_model))
       chat = apply_llm_options(chat)
+      chat = apply_prompt_caching(chat)
       chat = chat
         .with_tools(*tools)
         .with_tool_options(calls: :one)
-        .with_instructions(system_prompt)
+        .with_instructions(system_prompt, cache_until_here: anthropic?(chat.model) && {ttl: ANTHROPIC_CACHE_TTL})
         .before_tool_call { |tc| emit_tool_call(tc) }
         .after_tool_result { |result| emit_tool_result(result) }
+        .after_message { |message| log_usage(message) }
       @history.each { |msg| replay_message!(chat, msg) }
       chat
+    end
+
+    # OpenAI and Gemini cache the shared prefix on their own; a per-conversation
+    # prompt_cache_key would only split it. Anthropic caches up to a mark: one
+    # at the request's end, and one after the instructions (build_chat), which
+    # a long conversation's end is too far from to find.
+    def apply_prompt_caching(chat)
+      if chat.model.provider.to_s == "openrouter" && @cache_key.present?
+        chat = chat.with_headers("x-session-id" => @cache_key)
+      end
+      anthropic?(chat.model) ? chat.with_caching(ttl: ANTHROPIC_CACHE_TTL) : chat
+    end
+
+    def anthropic?(model)
+      model.provider.to_s == "anthropic" || (model.provider.to_s == "openrouter" && model.id.start_with?("anthropic/"))
+    end
+
+    # One line per model response, to follow the cache hit rate.
+    def log_usage(message)
+      return unless message.role == :assistant
+
+      tokens = message.tokens
+      read, written = tokens.cache_read.to_i, tokens.cache_write.to_i
+      total = tokens.input.to_i + read + written
+      hit = total.positive? ? "#{(100.0 * read / total).round}%" : "n/a"
+      Rails.logger.info("[wulin_agent] usage model=#{message.model || resolved_model} input=#{total} " \
+                        "cache_read=#{read} cache_write=#{written} hit=#{hit} output=#{tokens.output.to_i} " \
+                        "thinking=#{tokens.thinking.to_i}")
     end
 
     # ruby_llm sends both options as set. A model the registry says cannot

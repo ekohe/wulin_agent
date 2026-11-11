@@ -298,7 +298,8 @@ module WulinAgent
       WulinAgent::Runner.new(
         user: current_user,
         approval_mode: conversation.approval_mode_sym,
-        history: history || conversation.history_for_runner
+        history: history || conversation.history_for_runner,
+        cache_key: "wulin_agent:conversation:#{conversation.id}"
       )
     end
 

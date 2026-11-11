@@ -186,6 +186,74 @@ RSpec.describe WulinAgent::Runner do
       end
     end
 
+    describe "prompt caching" do
+      def cached_chat(model, provider)
+        RubyLLM.chat(model: model, provider: provider, assume_model_exists: true).tap do |chat|
+          allow(chat).to receive(:with_caching).and_call_original
+        end
+      end
+
+      it "leaves OpenAI's own caching and routing as they are, even with a conversation key" do
+        chat = cached_chat("gpt-6-luna", :openai)
+
+        described_class.new(user: admin, cache_key: "wulin_agent:conversation:7").send(:apply_prompt_caching, chat)
+
+        expect(chat).not_to have_received(:with_caching)
+        expect(chat.headers).to be_blank
+      end
+
+      it "asks Anthropic to cache, without the key it refuses" do
+        chat = cached_chat("claude-sonnet-5-5", :anthropic)
+
+        described_class.new(user: admin, cache_key: "k").send(:apply_prompt_caching, chat)
+
+        expect(chat).to have_received(:with_caching).with(ttl: "1h")
+      end
+
+      it "keeps an OpenRouter conversation on one upstream and marks only an Anthropic model for caching" do
+        key = RubyLLM.config.openrouter_api_key
+        RubyLLM.config.openrouter_api_key = "test-key"
+        claude = cached_chat("anthropic/claude-sonnet-5-5", :openrouter)
+        gpt = cached_chat("openai/gpt-6-luna", :openrouter)
+        runner = described_class.new(user: admin, cache_key: "wulin_agent:conversation:7")
+
+        runner.send(:apply_prompt_caching, claude)
+        runner.send(:apply_prompt_caching, gpt)
+
+        expect(claude).to have_received(:with_caching).with(ttl: "1h")
+        expect(gpt).not_to have_received(:with_caching)
+        expect([claude.headers, gpt.headers]).to all(eq("x-session-id" => "wulin_agent:conversation:7"))
+        unkeyed = cached_chat("openai/gpt-6-luna", :openrouter)
+        described_class.new(user: admin).send(:apply_prompt_caching, unkeyed)
+        expect(unkeyed.headers).to be_blank
+      ensure
+        RubyLLM.config.openrouter_api_key = key
+      end
+
+      it "marks the end of the instructions for Anthropic only, kept as long" do
+        script_model({content: "ok"}, {content: "ok"})
+
+        described_class.new(user: admin, model: "claude-sonnet-5-5").run("hi")
+        described_class.new(user: admin, model: "gpt-6-luna").run("hi")
+
+        claude, gpt = @chats.map { |chat| chat.messages.find { |m| m.role == :system } }
+        expect(claude.cache_until_here?).to be(true)
+        expect(claude.cache_ttl).to eq("1h")
+        expect(gpt.cache_until_here?).to be(false)
+      end
+
+      it "logs each response's input read from and written to the cache" do
+        allow(Rails.logger).to receive(:info)
+        tokens = RubyLLM::Tokens.new(input: 100, cache_read: 800, cache_write: 100, output: 20)
+        message = RubyLLM::Message.new(role: :assistant, content: "ok", model: "gpt-6-luna", tokens: tokens)
+
+        described_class.new(user: admin).send(:log_usage, message)
+
+        expect(Rails.logger).to have_received(:info)
+          .with("[wulin_agent] usage model=gpt-6-luna input=1000 cache_read=800 cache_write=100 hit=80% output=20 thinking=0")
+      end
+    end
+
     it "replays a stored turn one round per tool call, in the order it happened" do
       history = [
         {role: :user, content: "How many people?"},
