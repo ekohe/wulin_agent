@@ -128,9 +128,17 @@ module WulinAgent
         context_start_message_id: conversation.context_start_message_id,
         **status_fields(conversation),
         messages: conversation.messages.chronological.map do |message|
-          {id: message.id, role: message.role, content: message.content, metadata: message.metadata, rating: message.rating}
+          {id: message.id, role: message.role, content: message.content, metadata: client_metadata(message), rating: message.rating}
         end
       }
+    end
+
+    # A call's reasoning is for the model only.
+    def client_metadata(message)
+      metadata = message.metadata
+      return metadata unless metadata["tool_calls"].present?
+
+      metadata.merge("tool_calls" => metadata["tool_calls"].map { |call| call.except("reasoning") })
     end
 
     def conversation_title(conversation)

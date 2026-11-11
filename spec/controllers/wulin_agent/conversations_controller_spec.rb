@@ -296,6 +296,18 @@ RSpec.describe WulinAgent::ConversationsController, type: :controller do
       expect(payload["messages"].last["metadata"]).to eq({"tool_calls" => []})
     end
 
+    it "leaves a call's stored reasoning out of the payload" do
+      conversation = WulinAgent::Conversation.create!(user: user)
+      call = {"id" => "c1", "name" => "list_grids", "arguments" => {}}
+      conversation.messages.create!(role: "assistant", content: "Done",
+        metadata: {"tool_calls" => [call.merge("reasoning" => '{"thinking":"private"}')], "tool_results" => []})
+
+      get :show, params: {id: conversation.id}
+
+      expect(JSON.parse(response.body)["messages"].last["metadata"]).to eq("tool_calls" => [call], "tool_results" => [])
+      expect(conversation.messages.last.metadata["tool_calls"].first).to include("reasoning")
+    end
+
     it "does not expose another user's conversation" do
       other = User.create!(email: "other-#{SecureRandom.hex(4)}@example.com")
       conversation = WulinAgent::Conversation.create!(user: other)

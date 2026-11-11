@@ -327,7 +327,8 @@ module WulinAgent
         call = calls[part["id"]]
         next unless call && results[call["id"]]
 
-        chat.add_message(role: :assistant, content: text.join("\n\n"), tool_calls: replayed_calls([call]))
+        chat.add_message(role: :assistant, content: text.join("\n\n"), tool_calls: replayed_calls([call]),
+          **replayed_reasoning(call))
         replay_tool_result!(chat, call, results[call["id"]])
         text = []
       end
@@ -346,18 +347,47 @@ module WulinAgent
 
     def replayed_calls(calls)
       calls.index_by { |call| call["id"] }.transform_values do |call|
-        RubyLLM::ToolCall.new(id: call["id"], name: call["name"], arguments: call["arguments"] || {})
+        RubyLLM::ToolCall.new(id: call["id"], name: call["name"], arguments: call["arguments"] || {},
+          thought_signature: reasoning_of(call)["thought_signature"])
       end
     end
 
+    # Replayed so the request matches the cached one. RubyLLM sends a signature
+    # back only to the provider named in the message's usage entry.
+    def replayed_reasoning(call)
+      reasoning = reasoning_of(call)
+      return {} if reasoning.empty?
+
+      producer = RubyLLM::Accounting::Usage::Entry.new(operation: :chat, provider: reasoning["provider"],
+        model: reasoning["model"], status: :succeeded)
+      {model: reasoning["model"], usage_entries: [producer], thinking: reasoning["thinking"],
+       thinking_signature: reasoning["thinking_signature"], raw_reasoning: reasoning["raw_reasoning"]}.compact
+    end
+
+    def reasoning_of(call)
+      call["reasoning"].present? ? JSON.parse(call["reasoning"]) : {}
+    end
+
+    # The reasoning before a call, kept as a JSON string: jsonb would reorder
+    # its keys.
+    def reasoning_for(tool_call)
+      message = chat.messages.reverse.find { |msg| msg.tool_calls&.key?(tool_call.id) }
+      producer = message&.ruby_llm_usage_entries&.reverse&.find(&:succeeded?)
+      reasoning = {thinking: message&.thinking&.text, thinking_signature: message&.thinking&.signature,
+                   raw_reasoning: message&.raw_reasoning, thought_signature: tool_call.thought_signature}.compact
+      return if reasoning.empty? || producer.nil?
+
+      reasoning.merge(provider: producer.provider, model: producer.model).to_json
+    end
+
     def replay_tool_result!(chat, call, tool_result)
-      chat.add_message(role: :tool, content: tool_result["result"].to_json, tool_call_id: call["id"])
+      chat.add_message(role: :tool, content: ToolAdapter.canonical(tool_result["result"]).to_json, tool_call_id: call["id"])
     end
 
     # Messages are immutable in ruby_llm 2, so the placeholder result is swapped
     # for a new message rather than edited.
     def replace_tool_result!(tool_call_id, result)
-      replacement = RubyLLM::Message.new(role: :tool, content: result.to_json, tool_call_id: tool_call_id)
+      replacement = RubyLLM::Message.new(role: :tool, content: ToolAdapter.canonical(result).to_json, tool_call_id: tool_call_id)
       index = chat.messages.index { |msg| msg.tool_result? && msg.tool_call_id == tool_call_id }
       if index
         messages = chat.messages.dup
@@ -374,7 +404,10 @@ module WulinAgent
 
     def emit_tool_call(tool_call)
       @current_tool_call = tool_call
-      emit(type: :tool_call, id: tool_call.id, name: tool_call.name, arguments: tool_call.arguments)
+      event = {type: :tool_call, id: tool_call.id, name: tool_call.name, arguments: tool_call.arguments}
+      reasoning = reasoning_for(tool_call)
+      event[:reasoning] = reasoning if reasoning
+      emit(event)
     end
 
     # Puts the outcome of an approval (the tool's result, a rejection or an

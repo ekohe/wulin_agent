@@ -25,7 +25,9 @@ RSpec.describe WulinAgent::Runner do
 
   # A real RubyLLM::Chat whose model replies are scripted, so the conversation
   # loop, tool execution and approval pauses are ruby_llm's own. Each reply is
-  # {content:, chunks:, tool_calls: [{id:, name:, arguments:}]} or {raise:}.
+  # {content:, chunks:, tool_calls: [{id:, name:, arguments:}]} or {raise:};
+  # model, thinking, thinking_signature and raw_reasoning go on the message,
+  # with a usage entry naming the model as a provider's response would.
   # Returns the messages the model was asked with, one array per request;
   # the chats it built are in @chats.
   def script_model(*replies)
@@ -44,7 +46,10 @@ RSpec.describe WulinAgent::Runner do
 
           Array(reply[:chunks]).each { |text| block&.call(RubyLLM::Chunk.new(role: :assistant, content: text)) }
           calls = Array(reply[:tool_calls]).to_h { |call| [call[:id], RubyLLM::ToolCall.new(**call)] }
-          chat.add_message(role: :assistant, content: reply[:content].to_s, tool_calls: calls.presence)
+          produced = reply[:model] && [RubyLLM::Accounting::Usage::Entry.new(operation: :chat, provider: "anthropic",
+            model: reply[:model], status: :succeeded)]
+          chat.add_message(role: :assistant, content: reply[:content].to_s, tool_calls: calls.presence,
+            usage_entries: produced, **reply.slice(:model, :thinking, :thinking_signature, :raw_reasoning))
         end
       end
     end
@@ -385,6 +390,37 @@ RSpec.describe WulinAgent::Runner do
           {type: :done}
         ]
       )
+    end
+
+    it "replays a stored tool turn as the bytes the model was sent, so its prompt cache still matches" do
+      conversation = WulinAgent::Conversation.create!(user: admin)
+      sent = ->(messages) {
+        messages.map do |m|
+          [m.role, m.content.to_s, m.tool_calls&.values&.map { |c| [c.id, c.name, c.arguments.to_json, c.thought_signature] },
+            m.model, m.thinking&.text, m.thinking&.signature, m.raw_reasoning.to_json,
+            m.ruby_llm_usage_entries.map { |entry| [entry.provider, entry.model, entry.status] }]
+        end
+      }
+      first_turn = script_model(
+        {tool_calls: [{id: "call_1", name: "list_records", arguments: {"offset" => 0, "controller" => "people"},
+                       thought_signature: "sig-g"}],
+         model: "claude-sonnet-5-5", thinking: "", thinking_signature: "sig-a",
+         raw_reasoning: {"anthropic" => [{"type" => "redacted_thinking", "data" => "sig-a"}]}},
+        {content: "There are 0 people."}
+      )
+      writer = WulinAgent::DataStreamWriter.new(StringIO.new)
+      conversation.messages.create!(role: "user", content: "How many people?")
+      reply = described_class.new(user: admin).run("How many people?") { |event| writer.write(event) }
+      conversation.messages.create!(role: "assistant", content: reply, metadata: writer.metadata)
+
+      second_turn = script_model({content: "OK"})
+      described_class.new(user: admin, history: conversation.reload.history_for_runner).run("Thanks")
+
+      live = sent.call(first_turn.last)
+      expect(sent.call(second_turn.first).first(live.size)).to eq(live)
+      expect(live[-2].values_at(2, 3, 5, 6)).to eq([[["call_1", "list_records", '{"offset":0,"controller":"people"}', "sig-g"]],
+        "claude-sonnet-5-5", "sig-a", '{"anthropic":[{"type":"redacted_thinking","data":"sig-a"}]}'])
+      expect(live.last[1]).to start_with('{"rows":[],"count":50,')
     end
 
     it "runs a read tool and yields correlated tool_call and tool_result events" do
