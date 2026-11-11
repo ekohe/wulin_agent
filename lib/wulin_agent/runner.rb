@@ -6,6 +6,11 @@ require "wulin_agent/tool_registry"
 
 module WulinAgent
   class Runner
+    # After this many failures of one tool in a row, its result says so, and
+    # the model decides what to do with it. 118 recorded turns never had more
+    # than 2.
+    FAILURES_BEFORE_NOTICE = 3
+
     # Anthropic's default of 5 minutes is shorter than a pause between turns.
     ANTHROPIC_CACHE_TTL = "1h"
 
@@ -429,6 +434,24 @@ module WulinAgent
       response
     end
 
+    # The result is the one ruby_llm sends next, so the notice is added to it
+    # in place, in the order it will be stored.
+    def notice_repeated_failures(name, result)
+      failed = result.is_a?(Hash) && result.key?("error")
+      @failures_in_a_row = if failed && name == @failing_tool
+        @failures_in_a_row.to_i + 1
+      else
+        (failed ? 1 : 0)
+      end
+      @failing_tool = failed ? name : nil
+      return if @failures_in_a_row < FAILURES_BEFORE_NOTICE
+
+      Rails.logger.warn("[wulin_agent] #{name} failed #{@failures_in_a_row} times in a row")
+      notice = "#{name} has failed #{@failures_in_a_row} times in a row. If the error says what is wrong, change the call; " \
+               "do not repeat a call that failed the same way. Otherwise try another way, or tell the user what failed."
+      result.replace(ToolAdapter.canonical(result.merge("notice" => notice)))
+    end
+
     def emit_tool_result(result)
       payload = {
         type: :tool_result,
@@ -450,6 +473,7 @@ module WulinAgent
         payload[:approval_token] = issued.token
         payload[:approval_expires_at] = issued.expires_at.iso8601
       end
+      notice_repeated_failures(payload[:name], result)
       emit(payload)
       @current_tool_call = nil
     end

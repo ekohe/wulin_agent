@@ -261,6 +261,33 @@ RSpec.describe WulinAgent::Runner do
       end
     end
 
+    it "tells the model when one tool has failed three times in a row, and leaves the next step to it" do
+      failing = ->(id) { {content: "", tool_calls: [{id: id, name: "get_columns", arguments: {}}]} }
+      requests = script_model(failing.call("c1"), failing.call("c2"), failing.call("c3"), failing.call("c4"),
+        {content: "I could not read the columns."})
+
+      reply = described_class.new(user: admin).run("Show the columns")
+
+      expect(reply).to eq("I could not read the columns.")
+      expect(@chats.first).not_to have_received(:with_tool_options).with(choice: :none)
+      expect(tool_message(requests.last, "c2")).not_to have_key("notice")
+      expect(tool_message(requests.last, "c3")["notice"]).to start_with("get_columns has failed 3 times in a row.")
+      expect(tool_message(requests.last, "c4")["notice"]).to start_with("get_columns has failed 4 times in a row.")
+    end
+
+    it "counts again once another tool is called" do
+      calls = [{content: "", tool_calls: [{id: "c1", name: "get_columns", arguments: {}}]},
+        {content: "", tool_calls: [{id: "c2", name: "get_columns", arguments: {}}]},
+        {content: "", tool_calls: [{id: "c3", name: "read_record", arguments: {}}]},
+        {content: "", tool_calls: [{id: "c4", name: "get_columns", arguments: {}}]},
+        {content: "Done."}]
+      requests = script_model(*calls)
+
+      described_class.new(user: admin).run("Show the columns")
+
+      expect(%w[c1 c2 c3 c4].map { |id| tool_message(requests.last, id)["notice"] }).to all(be_nil)
+    end
+
     it "replays a stored turn one round per tool call, in the order it happened" do
       history = [
         {role: :user, content: "How many people?"},
