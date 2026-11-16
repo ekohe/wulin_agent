@@ -1,0 +1,9 @@
+node_modules/
+public/
+artifacts/
+vendor/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
