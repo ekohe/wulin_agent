@@ -1,0 +1,12 @@
+import {execFileSync} from 'node:child_process';
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {resolve,join} from 'node:path';
+const here=import.meta.dirname,root=resolve(here,'../..');
+execFileSync('node',['script/build-response-ui.mjs'],{cwd:root,stdio:'inherit'});
+mkdirSync(join(here,'vendor'),{recursive:true});
+const [artifact]=JSON.parse(execFileSync('npm',['pack','--json','--pack-destination',join(here,'vendor')],{cwd:join(root,'packages/response-ui'),encoding:'utf8'}));
+const manifest=JSON.parse(readFileSync(join(here,'package.json'),'utf8'));
+if(manifest.dependencies['@wulin/response-ui']!==`file:./vendor/${artifact.filename}`)throw new Error('Update the pinned package reference explicitly');
+mkdirSync(join(here,'artifacts'),{recursive:true});
+writeFileSync(join(here,'artifacts/package.json'),JSON.stringify({name:artifact.name,version:artifact.version,sha256:createHash('sha256').update(readFileSync(join(here,'vendor',artifact.filename))).digest('hex')},null,2)+'\n');

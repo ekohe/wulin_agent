@@ -1,0 +1,23 @@
+{
+  "name": "response-ui-a2ui-spike",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "verify": "node verify.mjs",
+    "test": "npm run compile:test && node --import ./test/dom.mjs --test test/*.test.mjs",
+    "build": "node build.mjs",
+    "compile:test": "esbuild bridge.jsx --bundle --packages=external --format=esm --jsx=automatic --outfile=artifacts/bridge.mjs"
+  },
+  "dependencies": {
+    "@a2ui/react": "0.15.0",
+    "@a2ui/web_core": "0.15.0",
+    "@wulin/response-ui": "file:./vendor/wulin-response-ui-0.1.0.tgz",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.0",
+    "jsdom": "26.1.0"
+  }
+}

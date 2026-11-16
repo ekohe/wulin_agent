@@ -1,0 +1,12 @@
+body {margin:0;background:#f5f7fa;color:#1f2937;font-family:system-ui,sans-serif;}
+main.wulin-response-ui {max-width:960px;margin:auto;padding:28px;--wulin-agent-font:system-ui,sans-serif;}
+header h1 {font-size:26px;margin:8px 0;}
+header p {font-size:13px;color:#526175;}
+nav {display:flex;gap:12px;flex-wrap:wrap;margin:20px 0;}
+nav button {background:white;border:1px solid #cbd5e1;border-radius:6px;padding:9px 12px;font:inherit;cursor:pointer;}
+.spike-stack {display:grid;gap:20px;}
+.spike-stack > * {min-width:0;}
+.spike-stack .wulin-agent-analysis,.spike-stack .wulin-agent-draft-panel {background:white;border:1px solid #e2e8f0;border-radius:12px;padding:20px;}
+aside {padding:16px;margin-top:20px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;}
+aside h2 {font-size:15px;} pre {white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;}
+@media(max-width:560px){main.wulin-response-ui{padding:16px;}}
