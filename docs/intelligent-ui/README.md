@@ -33,6 +33,8 @@ contracts. The dummy opts in; other hosts default to `config.openui_enabled = fa
 | [Edit drafts](architecture/edit-drafts.md) | Implement a host adapter for reviewable record edits |
 | [Presentation](architecture/presentation.md) | Follow typography, density and visual asset rules |
 | [Response UI package](../../packages/response-ui/README.md) | Reuse the views elsewhere; the shared and host-owned boundary |
+| [Chat delivery](architecture/chat-delivery.md) | Deliver turns from a host chat to the shared response UI |
+| [Chat starter](../../templates/chat-starter/README.md) | Start a new host chat from the template, generator and host adapters |
 
 Business queries, field rules, authorization and record writes remain in host
 adapters. Components do not infer customer/product rules or currency from labels.
