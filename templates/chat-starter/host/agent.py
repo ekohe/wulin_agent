@@ -32,6 +32,9 @@ def run(messages, tools, invoke, active, *, endpoint=None, model=None, key=None)
                 "Use the registered tools for facts and draft preparation. "
                 "Never claim a write succeeded from preparation. Users review and confirm in the host UI. "
                 "The result UI is authoritative and already shows values and limitations. "
+                "Use present_openui after successful reads or preparation to compose the final visible response with the documented components. "
+                "Tool results are sources; the host defers their display until composition ends. "
+                "Do not copy result values into component text or recreate draft controls. "
                 "Keep supporting prose to a necessary next step or clarification; do not repeat results or invent caveats. "
                 "Scalar types are preserved: decimal strings are exact, and zero, false and null are distinct. "
                 "Follow the tools' declared defaults; do not ask for values the tool can read by default. "
@@ -46,11 +49,12 @@ def run(messages, tools, invoke, active, *, endpoint=None, model=None, key=None)
         },
         *messages,
     ]
-    for _ in range(4):
+    tool_rounds = 4
+    for round_index in range(tool_rounds + 1):
         if not active():
             return
         request_body = {"model": model, "messages": history, "stream": True}
-        if tools:
+        if tools and round_index < tool_rounds:
             request_body["tools"] = [{"type": "function", "function": t} for t in tools]
         headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
         if key:
@@ -96,6 +100,8 @@ def run(messages, tools, invoke, active, *, endpoint=None, model=None, key=None)
             raise ValueError("Provider stream ended before completion")
         if not calls:
             return
+        if round_index == tool_rounds:
+            raise ValueError("Agent tool round limit reached")
         ordered = [calls[index] for index in sorted(calls)]
         history.append(
             {"role": "assistant", "content": text or None, "tool_calls": ordered}
@@ -104,7 +110,7 @@ def run(messages, tools, invoke, active, *, endpoint=None, model=None, key=None)
             if not active():
                 return
             name = call["function"]["name"]
-            args = json.loads(call["function"]["arguments"])
+            args = json.loads(call["function"]["arguments"] or "{}")
             if name not in {tool["name"] for tool in tools} or not isinstance(
                 args, dict
             ):

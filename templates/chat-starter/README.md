@@ -2,8 +2,9 @@
 
 A small development chat host using the installed `@wulin/response-ui` package.
 It provides real input, incremental model output, durable conversation replay,
-stop/error feedback and controlled chart/draft rendering. No A2UI, OpenUI, Nexus
-engine, Rails, assistant-ui or application-specific intent matching is required.
+stop/error feedback and agent-composed OpenUI layouts using shared chart/draft
+components. No Nexus engine, Rails, assistant-ui or business intent matching is
+required. A2UI remains a separate optional adapter.
 This is one Python/React reference profile, not a required stack for other hosts.
 
 This is a development reference profile. Integrate the receiving host's identity,
@@ -18,7 +19,7 @@ package build and `npm pack`, then pass that archive explicitly:
 ```sh
 node script/build-response-ui.mjs
 npm pack ./packages/response-ui --pack-destination /tmp
-node script/create-chat-starter.mjs /tmp/my-chat --response-package /tmp/wulin-response-ui-0.2.1.tgz
+node script/create-chat-starter.mjs /tmp/my-chat --response-package /tmp/wulin-response-ui-0.4.0.tgz
 cd /tmp/my-chat
 npm ci --ignore-scripts --no-audit --no-fund
 npm test
@@ -73,6 +74,37 @@ Only the public build directory is served; source, credentials and database stay
 outside that directory. Stop seals the turn against late output; a blocking
 upstream HTTP read can take up to its timeout to unwind, so this does not claim
 immediate provider-side cancellation or zero billing after stop.
+
+## Model-driven component composition
+
+`TurnResults` maps this host's terminal turn status into the shared core's
+`presentationState` policy. Source results and partial layouts stay unmounted
+until settlement; only the accepted composition owns the rendered result.
+See the installed package README for fallback and lifecycle semantics.
+
+
+`npm run build` (also the test setup) generates the model prompt and standalone
+validator from the installed package's OpenUI contract. Node must remain available
+on the Python server for bounded validation. No Wulin source checkout is needed.
+
+The host registers `present_openui` with the generated component signatures. The
+model chooses components and supplies native OpenUI Lang plus result envelope IDs;
+the host binds only results validated in this turn. It accepts one successful
+composition, with one correction attempt. Invalid layouts preserve original result
+views. Text and warnings are supporting prose, never a source of business values.
+Use `read_value_references` when exact values are necessary in prose.
+
+The browser uses the same contract and shared renderer, verifies captured source
+identity before replacing original views, and retains legacy results unchanged.
+Editors become interactive when the turn ends, after layout ownership is settled.
+Conversation-owned draft controllers survive layout failure and view remounting;
+refresh still requires an explicit restore/discard when local edits differ.
+Older owned-read revisions cannot replace newer state.
+`DraftResult` retains authorization, revisions, recovery and confirmation; generated
+props cannot add handlers. New domain tools belong in the provider, not in a prompt
+keyword router. To extend the vocabulary, define a semantic component with a typed
+source contract, validator and view in the shared package; regenerate the prompt
+rather than maintaining another component list in a skill.
 
 ## Replace the host adapter
 
@@ -195,3 +227,14 @@ after building. It starts a local model-protocol fixture and a separate preview
 database; it sends both tools for each request and does not interpret user intent.
 The normal server never selects this fixture implicitly.
 
+
+A browser-only recovery fixture can be bundled separately for manual regression:
+
+```sh
+npx --no-install esbuild tests/layout-recovery.jsx --bundle --format=esm --jsx=automatic --outfile=public/recovery.js
+```
+
+Serve a local test page with `<div id="app"></div>` and a module script pointing
+to `recovery.js` (plus its emitted CSS). Enter a local Note, select **Fail layout**,
+then **Restore local edits**. The note and exact decimal must survive. This fixture
+stubs owned reads and rejects mutations; it does not use a model or business data.

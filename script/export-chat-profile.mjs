@@ -22,10 +22,11 @@ async function collect(source,relative) {
 }
 await collect(join(root,'script/create-chat-starter.mjs'),'script/create-chat-starter.mjs');
 await collect(join(root,'templates/chat-starter'),'templates/chat-starter');
+const {templateVersion}=JSON.parse(contents.get('templates/chat-starter/package.json')).chatStarter;
 const files={};
 for(const [name,bytes] of [...contents].sort(([a],[b])=>a < b ? -1 : a > b ? 1 : 0)) {
   const path=join(target,...name.split('/'));await mkdir(dirname(path),{recursive:true});await writeFile(path,bytes);
   files[name]=createHash('sha256').update(bytes).digest('hex');
 }
-await writeFile(join(target,'manifest.json'),JSON.stringify({version:1,profile:'python-react',templateVersion:3,files},null,2)+'\n');
+await writeFile(join(target,'manifest.json'),JSON.stringify({version:1,profile:'python-react',templateVersion,files},null,2)+'\n');
 console.log(`Exported ${contents.size} pinned profile files to ${target}`);

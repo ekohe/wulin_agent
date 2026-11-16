@@ -108,7 +108,7 @@ class Provider:
     def invoke(self, name, arguments, owner, conversation):
         if name == "read_current_draft" and set(arguments) == {"draft_id"}:
             value = self.draft(owner, conversation, arguments["draft_id"])
-            return {**value, "role": "context"}
+            return {**value, "id": str(uuid.uuid4()), "role": "context"}
         if name == "inspect_sample" and not arguments:
             result = copy.deepcopy(self.fixture["analysis"])
             result["id"] = str(uuid.uuid4())

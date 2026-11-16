@@ -50,7 +50,7 @@ def value_errors(schema, values):
         valid = validators[field["type"]](value)
         if field.get("format") == "decimal":
             valid = isinstance(value, str) and bool(
-                re.fullmatch(r"-?\d+(?:\.\d+)?", value)
+                re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?", value)
             )
         if valid and "enum" in field:
             valid = any(
@@ -59,7 +59,7 @@ def value_errors(schema, values):
         if valid and "pattern" in field:
             valid = (
                 isinstance(value, str)
-                and re.search(field["pattern"], value) is not None
+                and re.search(field["pattern"], value, re.ASCII) is not None
             )
         if valid and "minimum" in field:
             valid = value >= field["minimum"]

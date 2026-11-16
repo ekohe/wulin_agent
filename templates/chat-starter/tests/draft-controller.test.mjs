@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DraftController,validateOwnedDraft} from '../web/draft-controller.mjs';
+import {DraftController,DraftControllers,validateOwnedDraft} from '../web/draft-controller.mjs';
 const captured=()=>({version:1,id:'d',kind:'draft',role:'answer',payload:{id:'d',revision:0,status:'draft',form:{version:1,schema:{type:'object',properties:{amount:{type:'string'},enabled:{type:'boolean'},threshold:{type:'integer'},note:{type:'string'}}}},values:{amount:'90071992547409.93',enabled:false,threshold:0,note:null}}});
 const fixture=request=>new DraftController({captured:captured(),request,validate:value=>validateOwnedDraft(value,captured(),{resolve(){}})});
 test('failed validation retains local edits and reload requires an explicit restore or discard',async()=>{
@@ -54,4 +54,39 @@ test('removed or structurally changed fields remain readable but cannot be resto
   controller.restore();assert.equal(controller.snapshot().recovery.amount,'12');assert.deepEqual(controller.snapshot().values,server.payload.values);
   controller.discard();assert.equal(controller.snapshot().recovery,null);assert.deepEqual(controller.snapshot().values,server.payload.values);
  }
+});
+
+test('layout remounts reuse conversation-owned edits, recovery and an in-flight action',async()=>{
+ let release;let hold=false;let server=captured();
+ const pool=new DraftControllers();
+ const options={captured:captured(),request:body=>hold?new Promise(resolve=>{release=resolve;}):Promise.resolve(structuredClone(server)),validate:value=>validateOwnedDraft(value,captured(),{resolve(){}})};
+ const first=pool.get('d',options);await first.action();first.change({...first.snapshot().values,amount:'90071992547409.99'});
+ hold=true;const pending=first.action('validate');
+ const fallback=pool.get('d',{...options,request:()=>assert.fail('Layout must not replace the controller')});
+ assert.equal(fallback,first);assert.equal(fallback.snapshot().busy,true);
+ const saved=captured();saved.payload.revision=1;saved.payload.status='validated';saved.payload.values.amount='90071992547409.99';server=saved;release(saved);await pending;
+ assert.equal(fallback.snapshot().values.amount,'90071992547409.99');
+ hold=false;await fallback.action();assert.equal(fallback.snapshot().recovery,null);
+ fallback.change({...fallback.snapshot().values,amount:'12'});await fallback.action();
+ assert.equal(pool.get('d',options).snapshot().recovery.amount,'12');
+ pool.dispose();
+});
+test('conversation disposal invalidates pending reads and separate owners do not share controllers',async()=>{
+ let release;
+ const pool=new DraftControllers();const first=pool.get('d',{captured:captured(),request:()=>new Promise(resolve=>{release=resolve;}),validate(){}});
+ const pending=first.action();pool.dispose();release({...captured(),payload:{...captured().payload,revision:99}});await pending;
+ assert.equal(first.snapshot().current.payload.revision,0);
+ const other=new DraftControllers().get('d',{captured:captured(),request:async()=>captured(),validate(){}});
+ assert.notEqual(first,other);assert.equal(other.snapshot().seen,false);
+});
+
+test('an older owned read cannot replace a newer revision or erase a local proposal',async()=>{
+ let server=captured();server.payload.revision=2;
+ const controller=fixture(async()=>structuredClone(server));await controller.action();
+ controller.change({...controller.snapshot().values,amount:'90071992547409.99'});
+ server.payload.revision=1;await controller.action();
+ assert.equal(controller.snapshot().loaded,false);assert.equal(controller.snapshot().current.payload.revision,2);
+ assert.equal(controller.snapshot().values.amount,'90071992547409.99');
+ server.payload.revision=3;await controller.action();
+ assert.equal(controller.snapshot().recovery.amount,'90071992547409.99');
 });

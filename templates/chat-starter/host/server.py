@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from . import agent
+from .composition import Composition, TOOL_NAME as COMPOSITION_TOOL
 from .conversation import Conflict, Conversations
 from .references import TOOL, TOOL_NAME, reference_catalog
 
@@ -90,14 +91,17 @@ class Runtime:
             if any(item["effect"] not in {"read", "prepare"} for item in registrations):
                 raise ValueError("Agent tools may only read or prepare")
             tools = [item["definition"] for item in registrations]
-            if any(tool["name"] == TOOL_NAME for tool in tools):
+            if any(tool["name"] in {TOOL_NAME, COMPOSITION_TOOL} for tool in tools):
                 raise ValueError("Reserved reference tool name")
-            tools.append(TOOL)
+            composition = Composition()
+            tools.extend([TOOL, composition.tool])
             issued_references = {}
 
             def invoke(name, arguments):
                 if not self.store.active(turn):
                     raise ValueError("Turn ended")
+                if name == COMPOSITION_TOOL:
+                    return composition.invoke(arguments)
                 if name == TOOL_NAME:
                     if arguments:
                         raise ValueError("Reference reads take no arguments")
@@ -115,6 +119,7 @@ class Runtime:
                     self.provider.invoke(name, arguments, owner, conversation)
                 )
                 self.provider.validate(result)
+                composition.observe(result)
                 return result
 
             def active():
@@ -127,7 +132,12 @@ class Runtime:
                     raise ValueError("Unsupported agent event")
                 if kind == "result":
                     envelope(payload)
-                    if payload["kind"] == "value_references":
+                    if payload["kind"] in {"openui", "presentation_feedback"}:
+                        if not composition.admits(payload):
+                            raise ValueError(
+                                "Composition was not issued by this host turn"
+                            )
+                    elif payload["kind"] == "value_references":
                         if issued_references.get(payload["id"]) != json.dumps(
                             payload, sort_keys=True, allow_nan=False
                         ):

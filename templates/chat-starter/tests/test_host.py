@@ -391,6 +391,26 @@ class RecoveryContractTest(unittest.TestCase):
             "amount", self.provider.errors({**required_only, "amount": "1.234"})
         )
 
+    def test_reading_a_draft_prepared_in_the_same_turn_completes(self):
+        def run(messages, tools, invoke, active):
+            draft = invoke("prepare_change", {})
+            yield ("result", draft)
+            read = invoke("read_current_draft", {"draft_id": draft["payload"]["id"]})
+            yield ("result", read)
+
+        self.store.start(self.cid, "owner", "turn", "Prepare and check")
+        Runtime(self.store, self.provider, run).work(self.cid, "owner", "turn")
+        events = self.store.events(self.cid, "owner")
+        self.assertEqual(events[-1]["payload"]["status"], "completed")
+        captured, read = [e["payload"] for e in events if e["type"] == "result"]
+        self.assertEqual((captured["role"], read["role"]), ("answer", "context"))
+        self.assertEqual(read["payload"]["id"], captured["payload"]["id"])
+
+    def test_decimal_fields_accept_ascii_digits_only(self):
+        values = {**self.provider.fixture["values"], "amount": "١٢.٥"}
+        self.assertIn("amount", self.provider.errors(values))
+        self.assertEqual(self.provider.errors({**values, "amount": "12.5"}), {})
+
     def test_unsafe_numbers_are_rejected_before_float_conversion(self):
         with self.assertRaises(ValueError):
             self.provider.invoke(

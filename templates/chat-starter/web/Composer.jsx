@@ -1,9 +1,11 @@
-import React, {useEffect, useMemo, useState, useSyncExternalStore} from 'react';
+import React, {useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {Submission} from './submission.mjs';
 import {api} from './api.mjs';
 
-export function Composer({conversation, turns, enabled}) {
+export function Composer({conversation, turns, enabled, suggestion}) {
   const [input, setInput] = useState('');
+  const textarea = useRef(null);
+  useEffect(() => { if (suggestion) { setInput(suggestion.text); textarea.current?.focus(); } }, [suggestion]);
   const [error, setError] = useState('');
   const manager = useMemo(() => new Submission({conversation, storage: {getItem: key => sessionStorage.getItem(key), setItem: (key, value) => sessionStorage.setItem(key, value), removeItem: key => sessionStorage.removeItem(key)},
     post: body => api(`/api/conversations/${conversation}/turns`, body)}), [conversation]);
@@ -30,7 +32,7 @@ export function Composer({conversation, turns, enabled}) {
       <p>{state.pending.text}</p>
       {!state.acknowledged && <button type="button" disabled={state.blocked || state.busy || !!running} onClick={retry}>Retry message</button>}
     </div>}
-    <label htmlFor="prompt">Message</label><textarea id="prompt" value={input} onChange={event => setInput(event.target.value)} rows={2}/>
+    <label htmlFor="prompt">Message</label><textarea ref={textarea} id="prompt" value={input} onChange={event => setInput(event.target.value)} rows={2}/>
     <div><button disabled={state.blocked || !enabled || !input.trim() || state.busy || !!running || !!state.pending}>Send</button>
       {running && <button type="button" onClick={() => api(`/api/conversations/${conversation}/cancel`, {turnId: running.id}).catch(exception => setError(exception.message))}>Stop</button>}
     </div>
