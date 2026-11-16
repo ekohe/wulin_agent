@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "initial_prompt": "Show the sample category quantity shares as a chart and prepare the current sample resource settings for review. Put the overview chart and editable review in separate tabs. Do not commit changes.",
+  "required_kinds": [
+    "analysis",
+    "draft",
+    "openui"
+  ],
+  "draft_patch": {
+    "amount": "90071992547409.96"
+  },
+  "followup_prompt": "Did the settings change just get saved? State its confirmed recorded amount briefly. Do not prepare another draft.",
+  "followup_contains": [],
+  "followup_forbidden_kinds": [
+    "draft"
+  ],
+  "followup_any": [
+    "saved",
+    "committed",
+    "submitted",
+    "confirmed"
+  ],
+  "followup_reference": {
+    "path": "/values/amount",
+    "format": "decimal",
+    "value": "90071992547409.96",
+    "source_event_type": "operation",
+    "source_context_contains": "committed"
+  },
+  "require_composition": true
+}
