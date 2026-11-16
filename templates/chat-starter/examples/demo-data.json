@@ -1,0 +1,128 @@
+{
+  "analysis": {
+    "version": 1,
+    "id": "aggregate-1",
+    "kind": "analysis",
+    "role": "answer",
+    "payload": {
+      "display": "analysis",
+      "version": 1,
+      "title": "Authorized quantity share",
+      "dataset": {
+        "dimension": {
+          "name": "category",
+          "label": "Category",
+          "type": "nominal"
+        },
+        "measure": {
+          "name": "quantity",
+          "label": "Quantity",
+          "precision": 0,
+          "unit": "units",
+          "additive": true,
+          "partitioned": true
+        },
+        "scope": {
+          "source": "fixture",
+          "source_label": "Synthetic authorized provider",
+          "coverage": "complete",
+          "description": "Fixture scope",
+          "summary": "All fixture categories"
+        },
+        "rows": [
+          {
+            "id": "a",
+            "label": "Group A",
+            "value": 10
+          },
+          {
+            "id": "b",
+            "label": "Group B",
+            "value": 5
+          }
+        ],
+        "group_count": 3,
+        "selection": {
+          "returned": 2,
+          "limited": true
+        },
+        "total": 17,
+        "selected_total": 15
+      },
+      "presentation": {
+        "type": "donut",
+        "task": "composition",
+        "requested": "auto",
+        "reason": "task_default",
+        "composition": {
+          "basis": "matching_scope",
+          "denominator": 17,
+          "parts": [
+            {
+              "id": "a",
+              "label": "Group A",
+              "value": 10,
+              "kind": "entity",
+              "share": 0.5882352941176471
+            },
+            {
+              "id": "b",
+              "label": "Group B",
+              "value": 5,
+              "kind": "entity",
+              "share": 0.29411764705882354
+            },
+            {
+              "id": "__others__",
+              "label": "Others",
+              "value": 2,
+              "kind": "remainder",
+              "share": 0.11764705882352941,
+              "group_count": 1
+            }
+          ]
+        }
+      },
+      "warnings": [],
+      "provenance": {
+        "version": 1,
+        "kind": "server_tool",
+        "tool": "fixture_aggregate"
+      }
+    }
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "threshold": {
+        "type": "integer",
+        "title": "Threshold"
+      },
+      "enabled": {
+        "type": "boolean",
+        "title": "Enabled"
+      },
+      "amount": {
+        "type": "string",
+        "format": "decimal",
+        "title": "Amount",
+        "pattern": "^\\d+(?:\\.\\d{1,2})?$"
+      },
+      "note": {
+        "type": "string",
+        "title": "Note"
+      }
+    },
+    "required": [
+      "threshold",
+      "enabled",
+      "amount"
+    ]
+  },
+  "values": {
+    "threshold": 0,
+    "enabled": false,
+    "amount": "90071992547409.93",
+    "note": null
+  }
+}
