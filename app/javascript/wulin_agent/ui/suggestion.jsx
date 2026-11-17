@@ -1,4 +1,4 @@
-import SpotlightCard from "./reactbits/SpotlightCard";
+import SpotlightCard from "./vendor/reactbits/SpotlightCard";
 
 const spotlight = {
   "--spotlight-card-surface": "var(--wulin-agent-bg)",

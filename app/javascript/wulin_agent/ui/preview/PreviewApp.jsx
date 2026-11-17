@@ -1,18 +1,17 @@
 import {useState} from "react";
-import {Button} from "./primitives";
-import {WorkingIndicator} from "./activity";
-import {Suggestion} from "./suggestion";
-import {StatusMark, STATUS_MARKS} from "../components/StatusMark";
-import {strings} from "../strings";
-import {ResponseTabs} from "../components/ResponseTabs";
-import {AnalysisResult} from "../components/AnalysisResult";
-import {DraftPanel} from "../components/DraftPanel";
-import {CopyButton} from "../components/CopyButton";
-import {ApprovalCard} from "../components/ApprovalCard";
-import {RecordResult, MetricResult} from "../components/RecordResult";
-import {OperationReceipt} from "../components/OperationReceipt";
+import {Button, Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription} from "../primitives";
+import {WorkingIndicator} from "../activity";
+import {Suggestion} from "../suggestion";
+import {ToolStatus, TOOL_STATUSES} from "../../components/ToolStatus";
+import {strings} from "../../strings";
+import {ResponseTabs} from "../../components/ResponseTabs";
+import {AnalysisResult} from "../../components/AnalysisResult";
+import {DraftPanel} from "../../components/DraftPanel";
+import {CopyButton} from "../../components/CopyButton";
+import {ApprovalCard} from "../../components/ApprovalCard";
+import {RecordResult, MetricResult} from "../../components/RecordResult";
+import {OperationReceipt} from "../../components/OperationReceipt";
 import {createPreviewDraft, previewAnalysis, previewDraftAction, previewRecord, previewApproval} from "./previewData";
-import {Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription} from "./shadcn/dialog";
 
 function ApprovalExample() {
   const [decision, setDecision] = useState(null);
@@ -52,7 +51,7 @@ export function PreviewApp() {
           {label: "Create record", content: <ApprovalExample />},
           {label: "Saved record", content: <RecordResult result={previewRecord} />},
           {label: "Count", content: <MetricResult result={{display: "metric", version: 1, title: "Matching records", value: 0}} />},
-          {label: "Activity", content: <><WorkingIndicator label={strings.working} />{Object.keys(STATUS_MARKS).map((status) => <p key={status}><StatusMark status={status} /></p>)}<Suggestion label="Show the details" onSelect={() => {}} /></>},
+          {label: "Activity", content: <><WorkingIndicator label={strings.working} />{Object.keys(TOOL_STATUSES).map((status) => <p key={status}><ToolStatus status={status} /></p>)}<Suggestion label="Show the details" onSelect={() => {}} /></>},
           {label: "Dynamic form", content: <DraftPanel draft={draft} values={values} loaded busy={false} editing={editing} onEdit={() => setEditing(true)} onChange={(next) => {setValues(next); setEditing(true);}} onAction={action} />},
         ]} />
         <CopyButton text="Illustrative result" label="Copy result" />

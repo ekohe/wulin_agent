@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {WorkingIndicator} from "../../app/javascript/wulin_agent/ui/activity";
-import {StatusMark, STATUS_MARKS} from "../../app/javascript/wulin_agent/components/StatusMark";
+import {ToolStatus, TOOL_STATUSES} from "../../app/javascript/wulin_agent/components/ToolStatus";
 import {Suggestion} from "../../app/javascript/wulin_agent/ui/suggestion";
 
 const render = (element) => renderToStaticMarkup(element);
 
 test("every host status is drawn with the host label and tone class", () => {
-  for (const [status, mark] of Object.entries(STATUS_MARKS)) {
-    const html = render(createElement(StatusMark, {status}));
+  for (const [status, mark] of Object.entries(TOOL_STATUSES)) {
+    const html = render(createElement(ToolStatus, {status}));
     assert.match(html, new RegExp(`wulin-agent-status--${status}"><span aria-hidden="true"><span class="status-mark" data-status="${mark.phase}"`));
     assert.ok(html.endsWith(`</span>${mark.label}</span>`));
     assert.doesNotMatch(html, /#[0-9a-f]{6}/i);
@@ -18,7 +18,7 @@ test("every host status is drawn with the host label and tone class", () => {
 });
 
 test("unknown statuses and inherited keys render nothing", () => {
-  assert.equal(render(createElement(StatusMark, {status: "constructor"})), "");
+  assert.equal(render(createElement(ToolStatus, {status: "constructor"})), "");
 });
 
 test("the working indicator announces only the host label", () => {

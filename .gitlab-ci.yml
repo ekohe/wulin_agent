@@ -58,6 +58,8 @@ rspec:
     - bundle exec rspec
     # regenerates the OpenUI artifacts, then runs the chat UI's unit tests
     - bin/test-js
+    # regenerates the vendored components and the scoped utility styles
+    - node script/vendor.mjs
     # every file .gitattributes marks as generated must match a fresh build
     - git diff --exit-code -- ':(attr:linguist-generated)'
 

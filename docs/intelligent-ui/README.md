@@ -25,7 +25,7 @@ contracts. The dummy opts in; other hosts default to `config.openui_enabled = fa
 
 | Read | When you want to |
 | --- | --- |
-| [Extending the chat UI](extending.md) | Add an OpenUI component, restyle one in the Rails host or add a source kind |
+| [Extending the chat UI](extending.md) | Add an OpenUI component, restyle one in the Rails host, use a shadcn/React Bits component or add a source kind |
 | [Roadmap](roadmap.md) | Know what is missing and the known limitations |
 | [Response selection](architecture/responses.md) | Understand which tool result answers a turn, saved snapshots, filters and export |
 | [Analysis results](architecture/analysis.md) | Change chart selection, denominators or time scope, or check analytical answers |

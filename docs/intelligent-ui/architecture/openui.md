@@ -132,9 +132,10 @@ Source specifications: [components](https://www.openui.com/docs/openui-lang/defi
 
 ## Visual components
 
-OpenUI uses the host's controlled views and semantic tokens. See the
-[presentation guide](presentation.md#visual-components-and-asset-maintenance) for
-scoped asset generation, font setup and the development preview.
+OpenUI uses the host's controlled views and semantic tokens. See
+[Extending the chat UI](../extending.md#layers) for the visual layers and vendored
+components, and the [presentation guide](presentation.md#visual-components-and-asset-maintenance)
+for scoped asset generation, font setup and the development preview.
 
 ## Response semantics
 
