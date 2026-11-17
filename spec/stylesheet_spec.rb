@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "json"
 require "sass-embedded"
 require "tmpdir"
 
@@ -123,10 +124,32 @@ RSpec.describe "wulin_agent.scss" do
     end
   end
 
-  it "resolves every color at compile time" do
+  it "leaves the conversation face to the host and keeps a system fallback" do
+    css = self.class.compile(stylesheet, node_modules, "blue")
+    gem_package = JSON.parse(File.read(File.join(root, "package.json")))
+    host_package = JSON.parse(File.read(File.join(root, "spec/dummy/package.json")))
+
+    expect(css).not_to include("@font-face")
+    expect(css).not_to include(".woff")
+    expect(css).not_to include("Wulin Inter")
+    expect(css).to include("--wulin-agent-font: var(--wulin-agent-font-family, system-ui, -apple-system")
+    expect(Dir[File.join(root, "app/assets/fonts/**/*")]).to be_empty
+    expect(gem_package.fetch("dependencies")).not_to have_key("@fontsource-variable/inter")
+    expect(host_package.dig("dependencies", "@fontsource-variable/inter")).to eq("5.3.0")
+    expect(File.read(File.join(root, "spec/dummy/bin/build-assets"))).to include("copy_conversation_font.js")
+    styles = File.read(File.join(root, "packages/response-ui/styles.css"))
+    expect(styles).not_to include("@font-face")
+    expect(styles).not_to include("font-family: Inter")
+  end
+
+  it "resolves host semantic colors at compile time" do
     css = self.class.compile(stylesheet, node_modules, "blue")
 
-    expect(css).not_to include("color-mix(")
+    colors = tokens(css).except("--wulin-agent-font")
+    expect(colors.values.join(";")).not_to include("color-mix(", "var(")
+    # Tailwind uses runtime color-mix for overlay/secondary opacity, while
+    # filled primary/error hover colors retain the host contrast-tested tokens.
+    expect(css).not_to match(/color-mix\([^;]*var\(--wulin-agent-(?:main|error)-strong\)/)
     expect(css).not_to include("--wulin-secondary-color")
   end
 end

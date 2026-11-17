@@ -481,6 +481,7 @@ RSpec.describe WulinAgent::Runner do
       result = events.find { |event| event[:type] == :tool_result }
       expect(result).to include(id: "call_create", name: "create_record")
       expect(result[:result]).to include("status" => "approval_required", "tool" => "create_record")
+      expect(result[:result].dig("form", "schema", "properties", "attributes", "properties", "first_name", "type")).to eq("string")
       expect(WulinAgent::Approvals.fetch!(result[:approval_token], user_id: admin.id))
         .to include(tool: "create_record", tool_call_id: "call_create")
       expect(Person.where(first_name: "AMOGUS")).to be_empty
@@ -528,12 +529,13 @@ RSpec.describe WulinAgent::Runner do
 
       expect(Person.find_by(id: alice.id)).to be_nil
       expect(response).to eq("Done.")
+      result = {"success" => true, "receipt" => {"version" => 1, "operation" => "destroy", "resource" => "Person", "id" => alice.id}}
       expect(events).to include(
-        {type: :tool_result, id: "call_1", name: "destroy_record", result: {"success" => true}},
+        {type: :tool_result, id: "call_1", name: "destroy_record", result: result},
         {type: :text_delta, content: "OK"},
         {type: :done}
       )
-      expect(tool_message(requests.first, "call_1")).to eq("success" => true)
+      expect(tool_message(requests.first, "call_1")).to eq(result)
     end
 
     it "settles the paused call of a turn stored with its parts" do
@@ -550,20 +552,57 @@ RSpec.describe WulinAgent::Runner do
       expect(Person.find_by(id: alice.id)).to be_nil
       assistant = requests.first.find { |msg| msg.role == :assistant && msg.tool_calls&.key?("call_1") }
       expect(assistant.content.to_s).to eq("I'll delete Alice.")
-      expect(tool_message(requests.first, "call_1")).to eq("success" => true)
+      expect(tool_message(requests.first, "call_1")).to eq("success" => true,
+        "receipt" => {"version" => 1, "operation" => "destroy", "resource" => "Person", "id" => alice.id})
     end
 
     it "runs the tool with the params the user confirmed" do
       Person.create!(first_name: "Alice", last_name: "Martin")
       proposed = {"controller" => "people", "attributes" => {"first_name" => "Bob"}}
       token = WulinAgent::Approvals.issue!(tool: "create_record", params: proposed, user_id: admin.id, tool_call_id: "call_1").token
-      script_model({content: "Created."})
+      requests = script_model({content: "Created."})
 
       runner = described_class.new(user: admin, history: paused_turn("call_1", "create_record", proposed, token))
-      runner.run_approved(token: token, params: {"controller" => "people", "attributes" => {"first_name" => "Carol"}})
+      events = []
+      runner.run_approved(token: token, params: {"controller" => "people", "attributes" => {"first_name" => "Carol"}}) { |event| events << event }
+      expect(events.first[:executed_arguments]).to eq("controller" => "people", "attributes" => {"first_name" => "Carol"})
 
       expect(Person.where(first_name: "Carol")).to exist
       expect(Person.where(first_name: "Bob")).not_to exist
+      call = requests.first.find { |message| message.tool_calls&.key?("call_1") }.tool_calls["call_1"]
+      expect(call.arguments.dig("attributes", "first_name")).to eq("Carol")
+    end
+
+    it "blocks a model correction of a user-edited field before another approval is requested" do
+      person = Person.create!(first_name: "Intent", job: "Developer")
+      proposed = {"controller" => "people", "id" => person.id, "attributes" => {"job" => "Developer"}}
+      confirmed = proposed.merge("attributes" => {"job" => "Designer"})
+      token = WulinAgent::Approvals.issue!(tool: "update_record", params: proposed, user_id: admin.id, tool_call_id: "edited").token
+      requests = script_model(
+        {tool_calls: [{id: "reverse", name: "update_record", arguments: proposed}]},
+        {content: "Created with your confirmed values."}
+      )
+      runner = described_class.new(user: admin, history: paused_turn("edited", "update_record", proposed, token))
+      events = []
+      expect { runner.run_approved(token: token, params: confirmed) { |event| events << event } }
+        .not_to change(WulinAgent::ApprovalGrant, :count)
+      expect(person.reload.job).to eq("Designer")
+      expect(tool_message(requests.first, "edited").dig("approval_decision", "confirmed_arguments")).to eq(confirmed)
+      expect(tool_message(requests.last, "reverse")).to include("code" => "confirmed_edit_conflict")
+      expect(events.any? { |event| event.dig(:result, "status") == "approval_required" }).to be(false)
+    end
+
+    it "allows a new explicit user request to change a previously confirmed field" do
+      person = Person.create!(first_name: "Intent", job: "Designer")
+      proposed = {"controller" => "people", "id" => person.id, "attributes" => {"job" => "Developer"}}
+      confirmed = proposed.merge("attributes" => {"job" => "Designer"})
+      result = WulinAgent::ConfirmedEdits.new.record("update_record", proposed, confirmed, {"success" => true})
+      history = paused_turn("previous", "update_record", confirmed, "unused")
+      history.last[:metadata]["tool_results"].first["result"] = result
+      script_model({tool_calls: [{id: "new", name: "update_record", arguments: proposed}]}, {content: "Updated."})
+      runner = described_class.new(user: admin, history: history, approval_mode: :auto)
+      runner.run("Change the role to Developer now")
+      expect(person.reload.job).to eq("Developer")
     end
 
     it "does not run an expired request, and tells the model and the client so" do
@@ -711,6 +750,73 @@ RSpec.describe WulinAgent::Runner do
       runner = described_class.new(user: admin)
 
       expect { runner.run_rejected(token: "bad") }.to raise_error(WulinAgent::Approvals::UnknownToken)
+    end
+  end
+  it "resolves durable edit state before replaying an original proposal to the model" do
+    runner = described_class.new(user: admin)
+    chat = double("replay chat")
+    original = {"display" => "edit_draft", "id" => "draft", "status" => "draft"}
+    current = original.merge("status" => "committed")
+    expect(WulinAgent::EditDrafts).to receive(:current_result).with(original, user: admin).and_return(current)
+    expect(chat).to receive(:add_message).with(role: :tool, content: WulinAgent::ToolAdapter.canonical(current).to_json, tool_call_id: "prepare")
+    runner.send(:replay_tool_result!, chat, {"id" => "prepare"}, {"result" => original})
+  end
+  describe "OpenUI composition" do
+    let(:analysis) do
+      WulinAgent::AnalysisResult.build(title: "Count", rows: [{id: "a", label: "A", value: 2}],
+        dimension: {type: "nominal"}, measure: {additive: true},
+        scope: {source: "example", coverage: "complete", description: "Authorized rows"})
+    end
+
+    it "captures tool results as references and composes them without duplicating datasets in arguments" do
+      spec = WulinAgent::ToolSpec.new(name: "host_analysis", controller: :host, operation: "analyze", mutating: false,
+        params_schema: {}, callable: ->(*) { analysis })
+      allow(WulinAgent::ToolRegistry).to receive(:for).with(admin).and_return([spec])
+      script_model({tool_calls: [{id: "data-1", name: "host_analysis", arguments: {}}]},
+        {tool_calls: [{id: "ui-1", name: "present_openui", arguments: {ui: 'root = Stack([DataTable("data-1")])', references: ["data-1"]}}]},
+        {content: "Ready."})
+      events = []
+      described_class.new(user: admin).run("Show a summary") { |event| events << event }
+      results = events.select { |e| e[:type] == :tool_result }
+      expect(results.first[:result]["ui_ref"]).to eq("data-1")
+      expect(results.last[:result]["display"]).to eq("openui")
+      expect(results.last[:result].dig("sources", "data-1", "dataset", "total")).to eq(2)
+    end
+
+    it "does not expose raw chart points with OpenUI enabled or disabled" do
+      [true, false].each do |enabled|
+        allow(WulinAgent.config).to receive(:openui_enabled).and_return(enabled)
+        names = described_class.new(user: admin).tool_specs.map(&:name)
+        expect(names).not_to include("render_chart")
+        expect(names).to include("analyze_grid")
+      end
+    end
+
+    it "reuses identical draft preparation in the same turn without another host call" do
+      calls = 0
+      draft = {"display" => "edit_draft", "id" => "draft-1"}
+      spec = WulinAgent::ToolSpec.new(name: "host_prepare", params_schema: {}, callable: ->(*) {
+        calls += 1
+        draft
+      })
+      allow(WulinAgent::ToolRegistry).to receive(:for).with(admin).and_return([spec])
+      runner = described_class.new(user: admin)
+      runner.instance_variable_set(:@current_tool_call, Struct.new(:id).new("prepare-1"))
+      tool = runner.tool_specs.find { |t| t.name == "host_prepare" }
+      first = tool.execute({"record" => "a"}, admin)
+      runner.instance_variable_set(:@current_tool_call, Struct.new(:id).new("prepare-2"))
+      expect(tool.execute({"record" => "a"}, admin)).to eq(first)
+      expect(calls).to eq(1)
+      expect(runner.ui_sources.keys).to eq(["prepare-1"])
+    end
+
+    it "keeps OpenUI tools out of older clients and the MCP tool registry" do
+      previous = WulinAgent.config.openui_enabled
+      WulinAgent.config.openui_enabled = false
+      expect(described_class.new(user: admin).tools.map(&:name)).not_to include("present_openui")
+      expect(WulinAgent::ToolRegistry.for(admin).map(&:name)).not_to include("present_openui")
+    ensure
+      WulinAgent.config.openui_enabled = previous
     end
   end
 end

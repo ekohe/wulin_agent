@@ -94,6 +94,7 @@ module WulinAgent
           description: description,
           mutating: mutating,
           permission: nil,
+          validator: %w[create update].include?(operation.to_s) ? ->(params, actor) { RecordInput.error(params, actor, operation: operation) } : nil,
           params_schema: params_schema,
           callable: ->(params, user) { dispatch(user, operation, params, &block) }
         )
@@ -164,6 +165,7 @@ module WulinAgent
           mutating: false,
           params_schema: {
             properties: CONTROLLER.merge(
+              result_view: {type: "string", enum: %w[table count], description: "Use count for a simple how-many question; returns the matching total, not a roster. Default table."},
               offset: {
                 type: "integer",
                 description: "Number of records to skip. Default: 0."
@@ -213,12 +215,25 @@ module WulinAgent
             required: ["controller"]
           }
         ) do |grid, params, user|
+          if params["result_view"] == "count"
+            params = params.merge("count" => 1, "offset" => 0, "fields" => ["id"], "omit_columns" => nil)
+          end
           projection = list_projection_options(grid, params)
           index_params = list_records_index_params(grid, params, projection)
           next index_params if index_params.key?("error")
 
           result = GridDispatcher.call(grid.controller, "index", index_params, user)
-          wrap_list_result(grid, result, params, projection)
+          wrapped = wrap_list_result(grid, result, params, projection)
+          next wrapped unless wrapped.is_a?(Hash)
+          scope = GridResult.scope(grid, params["filters"])
+          if params["result_view"] == "count" && wrapped["total"].is_a?(Numeric) && !wrapped["error"]
+            {"display" => "metric", "version" => 1, "title" => (grid.screen_name.presence || grid.controller).to_s.humanize.pluralize, "value" => wrapped["total"],
+             "scope" => scope}
+          else
+            wrapped["scope"] = scope if wrapped["display"] == "grid"
+            wrapped["visible_fields"] = params["fields"] if wrapped["display"] == "grid" && params["fields"].is_a?(Array)
+            wrapped
+          end
         end
       end
 
@@ -274,7 +289,7 @@ module WulinAgent
             required: ["controller", "attributes"]
           }
         ) do |grid, params, user|
-          GridDispatcher.call(grid.controller, "create", {"item" => params["attributes"]}, user)
+          RecordOutcome.attach(GridDispatcher.call(grid.controller, "create", {"item" => params["attributes"]}, user), grid: grid, operation: "create", user: user, attributes: params["attributes"])
         end
       end
 
@@ -300,12 +315,12 @@ module WulinAgent
           next error if error
           next {"error" => "id is required"} unless id
 
-          GridDispatcher.call(
+          RecordOutcome.attach(GridDispatcher.call(
             grid.controller,
             "update",
             {"id" => id, "item" => params["attributes"]},
             user
-          )
+          ), grid: grid, operation: "update", id: id, user: user, attributes: params["attributes"])
         end
       end
 
@@ -324,7 +339,7 @@ module WulinAgent
           next error if error
           next {"error" => "id is required"} unless id
 
-          GridDispatcher.call(grid.controller, "destroy", {"id" => id}, user)
+          RecordOutcome.attach(GridDispatcher.call(grid.controller, "destroy", {"id" => id}, user), grid: grid, operation: "destroy", id: id, user: user)
         end
       end
 

@@ -1,0 +1,51 @@
+Write OpenUI Lang inside the present_openui ui argument. The syntax below applies only to that argument, not to ordinary chat text.
+
+## Syntax Rules
+
+1. Each statement is on its own line: `identifier = Expression`
+2. `root` is the entry point — every program must define `root = Stack(...)`
+3. Expressions are: strings ("..."), numbers, booleans (true/false), null, arrays ([...]), objects ({...}), or component calls TypeName(arg1, arg2, ...)
+4. Use references for readability: define `name = ...` on one line, then use `name` later
+5. EVERY variable (except root) MUST be referenced by at least one other variable. Unreferenced variables are silently dropped and will NOT render. Always include defined variables in their parent's children/items array.
+6. Arguments are POSITIONAL (order matters, not names). Write `SomeComp([children], "row", "l")` NOT `SomeComp([children], direction: "row", gap: "l")` — colon syntax is NOT supported and silently breaks
+7. Optional arguments can be omitted from the end
+- Strings use double quotes with backslash escaping
+
+## Component Signatures
+
+Arguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.
+
+Stack(children: (Text | Analysis | DataTable | Metric | Scope | DraftEditor | DraftHelp | FollowUp | Summary | Notice | Card | Tabs)[]) — Root response layout; reference separately defined children for progressive rendering.
+Card(title: string, children: (Text | Analysis | DataTable | Metric | Scope | DraftEditor | DraftHelp | FollowUp | Summary | Notice)[]) — Group related information under a short title. Primary Analysis and DraftEditor already own their surfaces; avoid a second title around a single result.
+Tabs(items: Tab[]) — Alternative views of the same response, such as chart and details.
+Tab(label: string, children: (Text | Analysis | DataTable | Metric | Scope | DraftEditor | DraftHelp | FollowUp | Summary | Notice | Card)[]) — One labelled view in Tabs.
+Text(text: string) — Short explanatory text. Never restate editable values or recompute business totals.
+Analysis(source: string) — Authoritative chart with conclusions, scope, totals, warnings and folded accessible data. Use the exact trusted source reference. Prefer standalone Analysis; do not repeat these facts in sibling Summary, DataTable, Scope or prose. Use Tabs for requested alternative views.
+DataTable(source: string) — Visible detail table for an analysis ui_ref, preserving IDs and selected rows.
+Metric(source: string, metric: "total" | "selected_total" | "group_count") — Read an authoritative metric from an analysis ui_ref. No model-authored numbers.
+Scope(source: string) — Show the actual filters and coverage of an analysis ui_ref.
+DraftEditor(source: string) — Complete durable editor for a prepare tool ui_ref: save, validate, preview, confirm and cancel. Never reconstruct its fields or submit controls.
+DraftHelp(source: string) — Stable instructions for a draft ui_ref. Use with DraftEditor instead of Text or FollowUp; never freeze draft values or submission status in generated prose.
+FollowUp(label: string, prompt: string) — A user-clicked follow-up question; starts a new conversation turn and does not directly execute business operations.
+Summary(source: string) — Trusted analytical conclusions calculated from the actual source, including ranking leaders and eligible selected share. Analysis already includes these facts before its chart; use standalone Summary with a table or other layout, not as a duplicate after Analysis.
+Notice(level: "info" | "warning", text: string) — A short assistant explanation or warning. Clearly marked as assistant-authored; never use for draft status, editable values or write actions.
+
+## Hoisting & Streaming (CRITICAL)
+
+openui-lang supports hoisting: a reference can be used BEFORE it is defined. The parser resolves all references after the full input is parsed.
+
+During streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.
+
+**Recommended statement order for optimal streaming:**
+1. `root = Stack(...)` — UI shell appears immediately
+2. Component definitions — fill in as they stream
+3. Data values — leaf content last
+
+Always write the root = Stack(...) statement first so the UI shell appears immediately, even before child data has streamed in.
+## Important Rules
+- Choose components that best represent the content (tables for comparisons, charts for trends, forms for input, etc.)
+
+## Final Verification
+Before finishing, walk your output and verify:
+1. root = Stack(...) is the FIRST line (for optimal streaming).
+2. Every referenced name is defined. Every defined name (other than root) is reachable from root.

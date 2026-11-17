@@ -84,7 +84,7 @@ module WulinAgent
     end
 
     def agent_config
-      render json: {model: WulinAgent.current_model, toolbar_enabled: WulinAgent.config.toolbar_enabled}
+      render json: {model: WulinAgent.current_model, toolbar_enabled: WulinAgent.config.toolbar_enabled, openui_enabled: !!WulinAgent.config.openui_enabled}
     end
 
     def upload_archive
@@ -341,7 +341,14 @@ module WulinAgent
         (tool_result_approval_token(tr) == token) ? tr.merge("result" => result) : tr
       end
 
-      message.update!(metadata: message.metadata.merge("tool_results" => tool_results))
+      metadata = message.metadata.merge("tool_results" => tool_results)
+      if action_name == "approve" && params[:params].is_a?(ActionController::Parameters)
+        submitted = params[:params].to_unsafe_h.deep_stringify_keys
+        metadata["tool_calls"] = metadata.fetch("tool_calls", []).map do |call|
+          (call["id"] == call_id) ? call.merge("arguments" => submitted) : call
+        end
+      end
+      message.update!(metadata: metadata)
     end
 
     def settle_pending_approval_after_failure(conversation, writer)

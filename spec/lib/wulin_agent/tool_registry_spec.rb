@@ -61,16 +61,13 @@ RSpec.describe WulinAgent::ToolRegistry do
         "knowledge_search",
         "knowledge_upsert",
         "knowledge_delete",
-        "render_chart",
         "people__greet"
       )
     end
 
-    it "exposes render_chart as a safe (non-mutating) tool" do
-      tool = described_class.find("render_chart", admin)
-
-      expect(tool).to be_present
-      expect(tool.mutating).to be(false)
+    it "does not expose model-authored chart points" do
+      expect(described_class.find("render_chart", admin)).to be_nil
+      expect(described_class.find("analyze_grid", admin)).to be_present
     end
   end
 
@@ -452,6 +449,13 @@ RSpec.describe WulinAgent::ToolRegistry do
 
       expect(result["success"]).to be(true)
       expect(Person.find(result["id"]).first_name).to eq("Charlie")
+      expect(result["receipt"]).to eq("version" => 1, "operation" => "create", "resource" => "Person", "id" => result["id"])
+    end
+
+    it "does not attach a success receipt to host validation failures" do
+      allow(WulinAgent::GridDispatcher).to receive(:call).and_return({"success" => false, "errors" => ["Invalid field"]})
+      result = described_class.find("create_record", admin).execute(people.merge("attributes" => {"first_name" => "Invalid"}), admin, approved: true)
+      expect(result).not_to have_key("receipt")
     end
 
     it "is mutating" do
@@ -533,6 +537,7 @@ RSpec.describe WulinAgent::ToolRegistry do
 
     it "passes a UUID id through, as hosts with UUID primary keys use them" do
       uuid = SecureRandom.uuid
+      allow(WulinAgent::GridDispatcher).to receive(:call).with("people", "index", anything, admin).and_return({})
       expect(WulinAgent::GridDispatcher).to receive(:call)
         .with("people", "update", {"id" => uuid, "item" => {"first_name" => "Alicia"}}, admin).and_return({"success" => true})
 

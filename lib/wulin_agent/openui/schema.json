@@ -1,0 +1,429 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "Stack": {
+      "$ref": "#/$defs/Stack"
+    },
+    "Card": {
+      "$ref": "#/$defs/Card"
+    },
+    "Tabs": {
+      "$ref": "#/$defs/Tabs"
+    },
+    "Tab": {
+      "$ref": "#/$defs/Tab"
+    },
+    "Text": {
+      "$ref": "#/$defs/Text"
+    },
+    "Analysis": {
+      "$ref": "#/$defs/Analysis"
+    },
+    "DataTable": {
+      "$ref": "#/$defs/DataTable"
+    },
+    "Metric": {
+      "$ref": "#/$defs/Metric"
+    },
+    "Scope": {
+      "$ref": "#/$defs/Scope"
+    },
+    "DraftEditor": {
+      "$ref": "#/$defs/DraftEditor"
+    },
+    "DraftHelp": {
+      "$ref": "#/$defs/DraftHelp"
+    },
+    "FollowUp": {
+      "$ref": "#/$defs/FollowUp"
+    },
+    "Summary": {
+      "$ref": "#/$defs/Summary"
+    },
+    "Notice": {
+      "$ref": "#/$defs/Notice"
+    }
+  },
+  "required": [
+    "Stack",
+    "Card",
+    "Tabs",
+    "Tab",
+    "Text",
+    "Analysis",
+    "DataTable",
+    "Metric",
+    "Scope",
+    "DraftEditor",
+    "DraftHelp",
+    "FollowUp",
+    "Summary",
+    "Notice"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Stack": {
+      "type": "object",
+      "properties": {
+        "children": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Text"
+                  },
+                  {
+                    "$ref": "#/$defs/Analysis"
+                  },
+                  {
+                    "$ref": "#/$defs/DataTable"
+                  },
+                  {
+                    "$ref": "#/$defs/Metric"
+                  },
+                  {
+                    "$ref": "#/$defs/Scope"
+                  },
+                  {
+                    "$ref": "#/$defs/DraftEditor"
+                  },
+                  {
+                    "$ref": "#/$defs/DraftHelp"
+                  },
+                  {
+                    "$ref": "#/$defs/FollowUp"
+                  },
+                  {
+                    "$ref": "#/$defs/Summary"
+                  },
+                  {
+                    "$ref": "#/$defs/Notice"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/$defs/Card"
+              },
+              {
+                "$ref": "#/$defs/Tabs"
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "children"
+      ],
+      "additionalProperties": false,
+      "description": "Root response layout; reference separately defined children for progressive rendering."
+    },
+    "Text": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false,
+      "description": "Short explanatory text. Never restate editable values or recompute business totals."
+    },
+    "Analysis": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "additionalProperties": false,
+      "description": "Authoritative chart with conclusions, scope, totals, warnings and folded accessible data. Use the exact trusted source reference. Prefer standalone Analysis; do not repeat these facts in sibling Summary, DataTable, Scope or prose. Use Tabs for requested alternative views."
+    },
+    "DataTable": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "additionalProperties": false,
+      "description": "Visible detail table for an analysis ui_ref, preserving IDs and selected rows."
+    },
+    "Metric": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "metric": {
+          "type": "string",
+          "enum": [
+            "total",
+            "selected_total",
+            "group_count"
+          ]
+        }
+      },
+      "required": [
+        "source",
+        "metric"
+      ],
+      "additionalProperties": false,
+      "description": "Read an authoritative metric from an analysis ui_ref. No model-authored numbers."
+    },
+    "Scope": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "additionalProperties": false,
+      "description": "Show the actual filters and coverage of an analysis ui_ref."
+    },
+    "DraftEditor": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "additionalProperties": false,
+      "description": "Complete durable editor for a prepare tool ui_ref: save, validate, preview, confirm and cancel. Never reconstruct its fields or submit controls."
+    },
+    "DraftHelp": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "additionalProperties": false,
+      "description": "Stable instructions for a draft ui_ref. Use with DraftEditor instead of Text or FollowUp; never freeze draft values or submission status in generated prose."
+    },
+    "FollowUp": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "label",
+        "prompt"
+      ],
+      "additionalProperties": false,
+      "description": "A user-clicked follow-up question; starts a new conversation turn and does not directly execute business operations."
+    },
+    "Summary": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "additionalProperties": false,
+      "description": "Trusted analytical conclusions calculated from the actual source, including ranking leaders and eligible selected share. Analysis already includes these facts before its chart; use standalone Summary with a table or other layout, not as a duplicate after Analysis."
+    },
+    "Notice": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "info",
+            "warning"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "level",
+        "text"
+      ],
+      "additionalProperties": false,
+      "description": "A short assistant explanation or warning. Clearly marked as assistant-authored; never use for draft status, editable values or write actions."
+    },
+    "Card": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "children": {
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Text"
+              },
+              {
+                "$ref": "#/$defs/Analysis"
+              },
+              {
+                "$ref": "#/$defs/DataTable"
+              },
+              {
+                "$ref": "#/$defs/Metric"
+              },
+              {
+                "$ref": "#/$defs/Scope"
+              },
+              {
+                "$ref": "#/$defs/DraftEditor"
+              },
+              {
+                "$ref": "#/$defs/DraftHelp"
+              },
+              {
+                "$ref": "#/$defs/FollowUp"
+              },
+              {
+                "$ref": "#/$defs/Summary"
+              },
+              {
+                "$ref": "#/$defs/Notice"
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "title",
+        "children"
+      ],
+      "additionalProperties": false,
+      "description": "Group related information under a short title. Primary Analysis and DraftEditor already own their surfaces; avoid a second title around a single result."
+    },
+    "Tabs": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "minItems": 1,
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Tab"
+          }
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false,
+      "description": "Alternative views of the same response, such as chart and details."
+    },
+    "Tab": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "children": {
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Text"
+                  },
+                  {
+                    "$ref": "#/$defs/Analysis"
+                  },
+                  {
+                    "$ref": "#/$defs/DataTable"
+                  },
+                  {
+                    "$ref": "#/$defs/Metric"
+                  },
+                  {
+                    "$ref": "#/$defs/Scope"
+                  },
+                  {
+                    "$ref": "#/$defs/DraftEditor"
+                  },
+                  {
+                    "$ref": "#/$defs/DraftHelp"
+                  },
+                  {
+                    "$ref": "#/$defs/FollowUp"
+                  },
+                  {
+                    "$ref": "#/$defs/Summary"
+                  },
+                  {
+                    "$ref": "#/$defs/Notice"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/$defs/Card"
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "label",
+        "children"
+      ],
+      "additionalProperties": false,
+      "description": "One labelled view in Tabs."
+    }
+  }
+}

@@ -3,6 +3,9 @@
 module WulinAgent
   class Configuration
     attr_accessor :temperature, :thinking_effort, :toolbar_enabled, :mcp_allowed_hosts, :approval_grant_class
+    attr_accessor :edit_draft_class
+    attr_accessor :openui_enabled
+    attr_reader :edit_draft_adapters
 
     # Hash: grid controller name => column names omitted from list_records when the
     # agent does not pass fields or omit_columns. Columns remain visible in get_columns;
@@ -22,6 +25,9 @@ module WulinAgent
       @toolbar_enabled = true
       @mcp_allowed_hosts = []
       @approval_grant_class = "WulinAgent::ApprovalGrant"
+      @edit_draft_class = "WulinAgent::EditDraft"
+      @edit_draft_adapters = {}
+      @openui_enabled = false
       @list_records_default_omit_columns = {}
       @list_records_text_max_chars = nil
       @list_records_debug_metadata = false

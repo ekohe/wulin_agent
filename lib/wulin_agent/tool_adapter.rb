@@ -4,11 +4,11 @@ require "ruby_llm"
 
 module WulinAgent
   class ToolAdapter
-    def self.build(tool_specs, user:, approval_mode: :confirm_writes)
-      tool_specs.map { |spec| wrap(spec, user: user, approval_mode: approval_mode) }
+    def self.build(tool_specs, user:, approval_mode: :confirm_writes, execution_guard: nil)
+      tool_specs.map { |spec| wrap(spec, user: user, approval_mode: approval_mode, execution_guard: execution_guard) }
     end
 
-    def self.wrap(tool_spec, user:, approval_mode:)
+    def self.wrap(tool_spec, user:, approval_mode:, execution_guard:)
       schema = normalize_schema(tool_spec.params_schema)
       klass = Class.new(RubyLLM::Tool) do
         description tool_spec.description
@@ -17,16 +17,20 @@ module WulinAgent
           required: schema[:required]
 
         # nil waits for a person; Runner then issues an ApprovalGrant. true runs
-        # the call now, and execute returns the schema error instead of pausing
+        # the call now, and execute returns the schema/policy error instead of pausing
         # on a call that would change nothing.
         if Approvals.needs_approval?(tool_spec, mode: approval_mode)
-          requires_approval { |tool_call| tool_spec.schema_error(tool_call.arguments.to_h) ? true : nil }
+          requires_approval do |tool_call|
+            arguments = tool_call.arguments.to_h
+            (execution_guard&.call(tool_spec, arguments) || tool_spec.input_error(arguments, user)) ? true : nil
+          end
         end
 
         define_method(:name) { tool_spec.name }
 
         define_method(:execute) do |**kwargs|
-          ToolAdapter.canonical(tool_spec.execute(kwargs.stringify_keys, user, approval_mode: approval_mode, approved: false))
+          refusal = execution_guard&.call(tool_spec, kwargs.stringify_keys)
+          ToolAdapter.canonical(refusal || tool_spec.execute(kwargs.stringify_keys, user, approval_mode: approval_mode, approved: false))
         end
       end
       klass.instance_variable_set(:@tool_name, tool_spec.name)

@@ -22,6 +22,19 @@ RSpec.describe WulinAgent::ConversationsController, type: :controller do
     end
   end
 
+  describe "GET #agent_config" do
+    it "declares the host presentation capability without relying on tool arrival" do
+      original = WulinAgent.config.openui_enabled
+      [true, false].each do |enabled|
+        WulinAgent.config.openui_enabled = enabled
+        get :agent_config
+        expect(JSON.parse(response.body).fetch("openui_enabled")).to eq(enabled)
+      end
+    ensure
+      WulinAgent.config.openui_enabled = original
+    end
+  end
+
   describe "POST #create" do
     it "returns unauthorized without a current user" do
       allow(controller).to receive(:current_user).and_return(nil)
@@ -419,8 +432,9 @@ RSpec.describe WulinAgent::ConversationsController, type: :controller do
         "Done."
       end
 
-      post :approve, params: {id: conversation.id, token: "tok-1"}
+      post :approve, params: {id: conversation.id, token: "tok-1", params: {id: 27}}
 
+      expect(conversation.messages.chronological.first.metadata["tool_calls"].last["arguments"]).to eq("id" => "27")
       expect(conversation.messages.chronological.first.metadata["tool_results"].last["result"]).to eq(
         "success" => true
       )

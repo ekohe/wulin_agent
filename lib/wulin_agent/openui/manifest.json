@@ -1,0 +1,8 @@
+{
+  "library": "wulin-ui",
+  "runtime_version": "1.1.0",
+  "source_displays": [
+    "analysis",
+    "edit_draft"
+  ]
+}

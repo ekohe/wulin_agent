@@ -15,7 +15,7 @@ module WulinAgent
       "provision_prompt_config" => %w[dry_run],
       "provision_routine_config" => %w[dry_run],
       "skill_read" => %w[name],
-      "render_chart" => []
+      "analyze_grid" => %w[controller group_by task time_bucket]
     }.freeze
 
     DEFAULT_PARAM_KEYS = %w[controller dry_run count sort_col sort_dir category scope].freeze
@@ -36,7 +36,7 @@ module WulinAgent
       return unless step.is_a?(Hash)
 
       tool = step["tool"].to_s.strip
-      return if tool.empty?
+      return if tool.empty? || tool == "render_chart" # Retired numeric-submission API.
 
       params = sanitize_params(step["params"] || {}, tool: tool)
       {"tool" => tool, "params" => params}

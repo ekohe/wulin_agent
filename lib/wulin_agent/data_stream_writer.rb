@@ -20,6 +20,8 @@ module WulinAgent
       when :error_text then write_error_text(event[:content])
       when :tool_call then write_tool_call(event)
       when :tool_result then write_tool_result(event)
+      when :openui_preview
+        write_line("u", {toolCallId: event[:id], ui: event[:ui], sources: event[:sources]}.to_json)
       when :done then close
       end
     end
@@ -98,9 +100,13 @@ module WulinAgent
       result["approval_token"] = event[:approval_token] if event[:approval_token]
       result["approval_expires_at"] = event[:approval_expires_at] if event[:approval_expires_at]
 
-      @tool_results << {id: event[:id], name: event[:name], result: result}
+      entry = {id: event[:id], name: event[:name], result: result}
+      entry[:executed_arguments] = event[:executed_arguments] if event[:executed_arguments]
+      @tool_results << entry
 
-      write_line("a", {toolCallId: event[:id], result: result}.to_json)
+      payload = {toolCallId: event[:id], result: result}
+      payload[:executedArguments] = event[:executed_arguments] if event[:executed_arguments]
+      write_line("a", payload.to_json)
       persist!
     end
 

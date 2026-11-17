@@ -5,6 +5,9 @@ require "wulin_agent/skill_tool_sequence_sanitizer"
 
 RSpec.describe WulinAgent::SkillToolSequenceSanitizer do
   describe ".sanitize_sequence" do
+    it "does not distill the retired numeric-submission tool into new skills" do
+      expect(described_class.sanitize_sequence([{"tool" => "render_chart", "params" => {"data" => []}}])).to eq([])
+    end
     it "strips bulky plan payloads from host provisioning tools" do
       steps = [
         {
@@ -96,6 +99,16 @@ RSpec.describe WulinAgent::SkillToolSequenceSanitizer do
       expect(described_class.sanitize_sequence(steps)).to eq(
         [{"tool" => "analyze_config_flow", "params" => {}}]
       )
+    end
+
+    it "keeps analytical structure without freezing a chart preference or period" do
+      steps = [{"tool" => "analyze_grid", "params" => {
+        "controller" => "people", "group_by" => "job", "task" => "comparison",
+        "presentation" => "line", "date_from" => "2026-10-01", "data" => [{"value" => 1}]
+      }}]
+      expect(described_class.sanitize_sequence(steps)).to eq([
+        {"tool" => "analyze_grid", "params" => {"controller" => "people", "group_by" => "job", "task" => "comparison"}}
+      ])
     end
   end
 end

@@ -3,6 +3,13 @@
 require "rails_helper"
 
 RSpec.describe WulinAgent::DataStreamWriter do
+  it "preserves edited confirmation arguments in history and the stream" do
+    stream = StringIO.new
+    writer = described_class.new(stream)
+    writer.write(type: :tool_result, id: "call-edited", name: "create_record", result: {"success" => true}, executed_arguments: {"job" => "Developer"})
+    expect(writer.metadata["tool_results"].first["executed_arguments"]).to eq("job" => "Developer")
+    expect(JSON.parse(stream.string.lines.first.delete_prefix("a:"))["executedArguments"]).to eq("job" => "Developer")
+  end
   let(:output) { StringIO.new }
   let(:writer) { described_class.new(output) }
 

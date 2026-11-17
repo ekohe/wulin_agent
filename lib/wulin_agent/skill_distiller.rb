@@ -20,6 +20,13 @@ module WulinAgent
         (plans, prompt text, record IDs). Use {} when values come from the user request.
         Keep only structural params such as controller, dry_run, filter column/operator.
       - If tool_sequence would not help, return [].
+      - For analysis, preserve the metric/filters and analytical task, not a fixed
+        chart style from one response. A chart example is not a future user's preference.
+      - Prefer current host analysis tools or analyze_grid over manual model arithmetic.
+        Use automatic presentation unless a future user explicitly requests a view.
+      - Never teach a line chart for unordered categories, fabricated totals,
+        averaging ratios without weights, or partial data labelled as a full population.
+        A positive rating does not make invalid statistical choices reusable.
     PROMPT
 
     def self.call(message:, user:)

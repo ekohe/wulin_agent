@@ -9,6 +9,14 @@ module WulinAgent
 
     define_menu if respond_to?(:define_menu)
 
+    def preview
+      return head :unauthorized unless current_user
+      return head :not_found unless Rails.env.development? || Rails.env.test?
+
+      @ui_preview = true
+      render :show, layout: request.xhr? ? false : "application"
+    end
+
     def show
       return head :unauthorized unless current_user
 

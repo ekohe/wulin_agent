@@ -18,6 +18,13 @@ module WulinAgent
         payload.key?("total")
     end
 
+    def scope(grid, filters)
+      {"source" => grid.controller.to_s, "filters" => Array(filters).map do |filter|
+        column = grid.columns.find { |candidate| candidate.name.to_s == filter["column"] }
+        column ? filter.merge("label" => column.label.to_s.presence || column.name.to_s.humanize) : filter
+      end}
+    end
+
     def column_headers(grid)
       columns = (grid.respond_to?(:grid_class) && grid.grid_class) ? grid.grid_class.columns : grid.columns
       columns.map do |col|
