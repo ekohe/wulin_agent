@@ -501,6 +501,37 @@ Filter operators (+include+ as substring, +gte+/+lte+ on numeric columns, etc.)
 are normalized in the engine before the Wulin grid runs; see tool descriptions
 on +list_records+.
 
+== Intelligent UI
+
+See docs/README.md for the documentation index.
+
+For counts by category, rankings, or date buckets, the agent can call
++analyze_grid+. It computes through authorized grid queries (up to 5,000 rows)
+and returns an automatically selected chart plus a data table. Explicit table
+or text requests are respected. Hosts can return the same versioned result from
+their +extra_tool_builders+ tools using +WulinAgent::AnalysisResult.build+; business
+metric definitions and query scopes stay in the host. The dummy app demonstrates
+this with commentary purchase quantity/revenue. Explicit donut requests use
+server-computed matching totals and an explicit Others remainder.
+
+Pending approvals include a versioned form descriptor. Choose Edit to use typed
+fields for supported tool parameters; complex parameters and older messages keep
+the JSON editor. Execution still uses the host's permissions and business rules.
+The raw +render_chart+ tool is retired. Analytical values must come from authorized
+server providers. New temporal results declare calendar, timezone, grain, requested
+period and observed-only missing-period semantics. Existing messages continue to
+render without regenerating or upgrading their provenance.
+
+See docs/intelligent-ui/README.md for current behavior, chart selection, contracts
+and the remaining work.
+
+Host applications can register durable edit-draft adapters and a prepare tool.
+The chat then supports Save draft, Validate and preview, and Confirm changes,
+with revision checks, recoverable field errors and transactionally guarded commits.
+This is separate from one-shot CRUD approvals. Money and business rules belong
+in the host adapter. See docs/intelligent-ui/edit-drafts.md for the contract and runnable demo.
+Run db:migrate for the new agent_edit_drafts table before enabling the workflow.
+
 == Knowledge
 
 Domain terms (acronyms, schema mappings, workflows) live in +agent_knowledge+.
@@ -582,7 +613,9 @@ created or edited manually:
       1. Call knowledge_search if the user mentions domain terms.
       2. Call get_columns on orders.
       3. Call list_records with filters for the NHK customer.
-      4. Aggregate by match, then call render_chart.
+      4. Use an authorized host analysis provider supporting the requested measure
+         grouped by match. If unavailable, explain that limitation; do not compute
+         business aggregates from paginated records yourself.
     MD
     tool_sequence: [
       {"tool" => "list_records", "params" => {"controller" => "orders"}}
@@ -686,3 +719,18 @@ alone, bundled with the esbuild that +build-assets+ installs:
 
 The dummy schema is +spec/dummy/db/structure.sql+ because wulin_permits
 creates SQL views.
+
+== OpenUI composition (opt in)
+
+Thesys OpenUI 1.1.0 composes trusted analysis results and durable edit drafts
+through a small versioned component library. Enable +config.openui_enabled = true+
+after installing/building the frontend; the dummy enables it. This mode requires
+Node >=22 on the Rails server for the bundled SDK validator. Business data,
+authorization and submission remain owned by host adapters.
+
+See docs/intelligent-ui/openui.md for architecture, generated artifacts, verification
+and the host integration boundaries.
+
+The reusable result and controlled-form layer lives in +packages/response-ui+. It exposes pure
+formatting/validation helpers, controlled forms, React result views and an optional
+OpenUI surface. See docs/intelligent-ui/reuse.md for the independent-host acceptance.
