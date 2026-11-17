@@ -16,7 +16,7 @@ for gem in wulin_master wulin_permits; do
   cp -R "$path" "vendor/gems/$gem"
 done
 mkdir vendor/gems/wulin_agent
-cp -R ../../app ../../package.json ../../jsconfig.json vendor/gems/wulin_agent/
+cp -R ../../app ../../packages ../../package.json ../../jsconfig.json vendor/gems/wulin_agent/
 
 npm ci --no-audit --no-fund
 npm run copy-icons

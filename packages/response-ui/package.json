@@ -1,0 +1,54 @@
+{
+  "name": "@wulin/response-ui",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": [
+    "./styles.css"
+  ],
+  "files": [
+    "dist",
+    "styles.css",
+    "contracts",
+    "README.md"
+  ],
+  "exports": {
+    ".": "./dist/index.js",
+    "./core": "./dist/core.js",
+    "./openui": "./dist/openui.js",
+    "./contracts": {
+      "types": "./dist/contracts.d.ts"
+    },
+    "./envelope.v1.schema.json": "./contracts/envelope.v1.schema.json",
+    "./styles.css": "./styles.css",
+    "./value-references.v1.schema.json": "./contracts/value-references.v1.schema.json",
+    "./openui-contract": "./dist/openui-contract.js",
+    "./openui-validator": "./dist/openui-validator.cjs"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1 || ^19.0.0",
+    "react-dom": "^18.3.1 || ^19.0.0",
+    "@openuidev/react-lang": "1.1.0",
+    "@openuidev/lang-core": "1.1.0",
+    "zod": "4.6.7"
+  },
+  "peerDependenciesMeta": {
+    "@openuidev/react-lang": {
+      "optional": true
+    },
+    "@openuidev/lang-core": {
+      "optional": true
+    },
+    "zod": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "recharts": "^3.9.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
+  },
+  "scripts": {
+    "build": "node ../../script/build-response-ui.mjs"
+  }
+}

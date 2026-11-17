@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Host-issued trusted value references v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "references"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/reference"
+      }
+    }
+  },
+  "$defs": {
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "source",
+        "path",
+        "format",
+        "value",
+        "label",
+        "context"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+          "not": {
+            "pattern": "\\s"
+          }
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "seq",
+            "eventType",
+            "resultId"
+          ],
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "eventType": {
+              "enum": [
+                "result",
+                "operation"
+              ]
+            },
+            "resultId": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/(?:[^~]|~[01])*$"
+        },
+        "format": {
+          "const": "decimal"
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^-?[0-9]+(?:\\.[0-9]+)?$",
+          "not": {
+            "pattern": "\\s"
+          }
+        },
+        "label": {
+          "type": "string"
+        },
+        "context": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
