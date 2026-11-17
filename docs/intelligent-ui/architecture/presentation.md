@@ -3,6 +3,9 @@
 The engine root owns semantic tokens in `_standards.scss` and host palette/font
 mapping in `_theme.scss`. The development-only `/wulin_agent/ui_preview` page is
 the interactive reference. It uses illustrative data and makes no record writes.
+The Sass entry point lists the cascade order of the theme, shell, conversation,
+form, composer, data, dialog and result modules; hosts can override the tokens,
+and the existing color contrast checks still apply.
 
 | Role | Default |
 | --- | --- |
@@ -67,7 +70,7 @@ now live in `packages/response-ui/styles.css`.
 Chart typography follows the shared font, 12px axis/tooltip labels, 13px legend
 and 24px donut total. Grid lines are subtle and axis baselines/tick marks are
 omitted. Streaming prose must not replay chart entrance animations or reset the
-OpenUI error boundary. See [package reuse](reuse.md).
+OpenUI error boundary.
 
 ## Supporting text and diagnostics
 

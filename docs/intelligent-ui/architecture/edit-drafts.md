@@ -56,7 +56,6 @@ another browser tab's edits. Validation errors return normal draft state with
 revoked authorization returns 403 and unavailable provider returns 503. Foreign
 owners cannot read/change a draft through either HTTP or the service API.
 The default expiry is one day; committed results remain readable after expiry.
-No draft retention cleanup job is introduced in this iteration.
 
 ## Host adapter seam
 
@@ -121,5 +120,5 @@ proposed values and become stale after editing; keep it supplementary rather tha
 replacing current draft state. Restart Rails after changes to eagerly required
 `lib` modules and rebuild host assets after renderer changes.
 
-Independent input collection, association lookup and remote submission need
-separate host adapters. See [reuse and remaining work](reuse.md#next-steps).
+Independent input collection, association lookup and remote submission are
+listed in the [roadmap](../roadmap.md).

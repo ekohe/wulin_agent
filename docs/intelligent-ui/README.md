@@ -21,25 +21,23 @@ contracts. The dummy opts in; other hosts default to `config.openui_enabled = fa
 - Copy exports trusted data; Copy saved draft reads current owned state
   at click time. It deliberately excludes unsaved local edits and old model claims.
 
-## Architecture and development
+## Documents
 
-| Document | Scope |
+| Read | When you want to |
 | --- | --- |
-| [Question acceptance](scenarios.md) | Business scenarios, expected answers and capability gaps |
-| [Chart selection](charts.md) | Ranking, time series, composition, coverage and fallback rules |
-| [Response contracts](contracts.md) | Roles, result selection, saved snapshots, filters and export |
-| [OpenUI adapter](openui.md) | Component versions, validation, streaming, generated artifacts and deployment |
-| [Edit drafts](edit-drafts.md) | Host adapter API, revision checks, validation and transaction guarantees |
-| [Extending the chat UI](extending.md) | Where to add OpenUI components, host renderers and source kinds |
-| [Presentation styleguide](styleguide.md) | Typography, density, shared forms and diagnostic disclosures |
-| [Package reuse](reuse.md) | Portable rendering boundary and remaining integration work |
+| [Extending the chat UI](extending.md) | Add an OpenUI component, restyle one in the Rails host or add a source kind |
+| [Roadmap](roadmap.md) | Know what is missing and the known limitations |
+| [Response selection](architecture/responses.md) | Understand which tool result answers a turn, saved snapshots, filters and export |
+| [Analysis results](architecture/analysis.md) | Change chart selection, denominators or time scope, or check analytical answers |
+| [OpenUI runtime](architecture/openui.md) | Understand composition, validation, streaming and deployment |
+| [Edit drafts](architecture/edit-drafts.md) | Implement a host adapter for reviewable record edits |
+| [Presentation](architecture/presentation.md) | Follow typography, density and visual asset rules |
+| [Response UI package](../../packages/response-ui/README.md) | Reuse the views elsewhere; the shared and host-owned boundary |
 
 Business queries, field rules, authorization and record writes remain in host
 adapters. Components do not infer customer/product rules or currency from labels.
 
-The Sass entry point lists the cascade order of independent theme, shell,
-conversation, form, composer, data, dialog and result modules. Existing color
-contrast checks still apply. Hosts can override presentation tokens.
+## Development
 
 ```sh
 bin/test-js
@@ -50,7 +48,7 @@ bundle exec standardrb
 Rebuild dummy assets after copying the updated gem workspace; restart Rails after
 changing required Ruby modules. `spec/dummy/bin/build-assets` performs clean builds.
 
-## Dummy workflows
+### Dummy workflows
 
 After the repository setup, migrate and seed the development database from
 `spec/dummy` using `bundle exec rails db:migrate db:seed`, then start
@@ -62,22 +60,5 @@ business data. Try “give me the top 5 customers buying commentary positions”
 a ranking, add “percentage” for a composition, or specify a date range. The host
 adapter defines confirmed commentary purchases and defaults to quantity over all
 available dates; the generic engine does not hardcode those business rules.
-Use the [draft adapter workflow](edit-drafts.md) to prepare and review customer
-changes, and `/wulin_agent/ui_preview` for fixtures that do not write records.
-
-## Acceptance and remaining work
-
-Regression covers exact approval-call correlation, current-state draft export,
-source-bound conclusions, mixed explanations, old-layout replay, one result owner
-across approval continuations, host receipts and theme contrast. Tests include a
-non-customer equipment fixture to check that presentation does not depend on BSS.
-
-Natural-language intent matching is not mechanically guaranteed: a model can still
-propose an unrequested field. Keep proposed changes explicit, require host review
-before commit, and evaluate expected fields/tool counts against natural prompts.
-The per-turn cache prevents identical draft preparation; it is not semantic
-validation of the user's request.
-
-See [package reuse and remaining work](reuse.md#remaining-work) for the next delivery
-steps. Historical plans and local run transcripts are kept in Git history rather
-than duplicated beside current documentation.
+Use the [draft adapter workflow](architecture/edit-drafts.md) to prepare and
+review customer changes, and `/wulin_agent/ui_preview` for fixtures that do not write records.

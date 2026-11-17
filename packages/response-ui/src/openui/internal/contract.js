@@ -13,7 +13,7 @@ export const OPENUI_VERSION = "1.1.0";
 export const tiers = Object.freeze({alert: 0, data: 1, prose: 2, actions: 3});
 
 // Contracts come from ../containers and ../components; each field is described
-// under "Adding a component" in docs/intelligent-ui/openui.md.
+// under "Adding a component" in docs/intelligent-ui/extending.md.
 function checked(component) {
   const {name, source, order} = component;
   if (source && !Object.hasOwn(sourceKinds, source)) throw new TypeError(`${name} reads an unknown source kind: ${source}`);

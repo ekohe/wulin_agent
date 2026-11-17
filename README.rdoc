@@ -529,7 +529,7 @@ Host applications can register durable edit-draft adapters and a prepare tool.
 The chat then supports Save draft, Validate and preview, and Confirm changes,
 with revision checks, recoverable field errors and transactionally guarded commits.
 This is separate from one-shot CRUD approvals. Money and business rules belong
-in the host adapter. See docs/intelligent-ui/edit-drafts.md for the contract and runnable demo.
+in the host adapter. See docs/intelligent-ui/architecture/edit-drafts.md for the contract and runnable demo.
 Run db:migrate for the new agent_edit_drafts table before enabling the workflow.
 
 == Knowledge
@@ -728,9 +728,10 @@ after installing/building the frontend; the dummy enables it. This mode requires
 Node >=22 on the Rails server for the bundled SDK validator. Business data,
 authorization and submission remain owned by host adapters.
 
-See docs/intelligent-ui/openui.md for architecture, generated artifacts, verification
+See docs/intelligent-ui/architecture/openui.md for architecture, generated artifacts, verification
 and the host integration boundaries.
 
 The reusable result and controlled-form layer lives in +packages/response-ui+. It exposes pure
 formatting/validation helpers, controlled forms, React result views and an optional
-OpenUI surface. See docs/intelligent-ui/reuse.md for the independent-host acceptance.
+OpenUI surface. See packages/response-ui/README.md for its boundary and
+docs/intelligent-ui/roadmap.md for what it still lacks.

@@ -5,9 +5,9 @@ of the regenerated files. No existing file needs editing.
 
 | You want to | Add | Details |
 | --- | --- | --- |
-| Give the model a new component | `packages/response-ui/src/openui/components/<Name>/` (`containers/<Name>/` if it holds other components) with `contract.js` and `render.jsx` | [Adding a component](openui.md#adding-a-component) |
-| Restyle a component in the Rails host | `app/javascript/wulin_agent/openui/renderers/<Name>.jsx` | [Adding a component](openui.md#adding-a-component) |
-| Let components read a new kind of host result | An entry in `packages/response-ui/src/openui/sources.js` and its standalone view in `app/javascript/wulin_agent/components/resultViews.jsx` | [Adding a source kind](openui.md#adding-a-source-kind) |
+| Give the model a new component | `packages/response-ui/src/openui/components/<Name>/` (`containers/<Name>/` if it holds other components) with `contract.js` and `render.jsx` | [Adding a component](#adding-a-component) |
+| Restyle a component in the Rails host | `app/javascript/wulin_agent/openui/renderers/<Name>.jsx` | [Adding a component](#adding-a-component) |
+| Let components read a new kind of host result | An entry in `packages/response-ui/src/openui/sources.js` and its standalone view in `app/javascript/wulin_agent/components/resultViews.jsx` | [Adding a source kind](#adding-a-source-kind) |
 
 ## Layers
 
@@ -18,3 +18,67 @@ host renderer     Rails look for one component: openui/renderers/<Name>.jsx
 
 The model sees only contracts. A host renderer changes how one component looks
 in this host; the contract, and every other host, stay as they are.
+
+## Where things live
+
+The OpenUI vocabulary lives in `packages/response-ui/src/openui`:
+
+| Path | Who edits it | Holds |
+| --- | --- | --- |
+| `containers/<Name>/` | You | One layout container: `contract.js` and `render.jsx` |
+| `components/<Name>/` | You | One content component: `contract.js` and optional `render.jsx` |
+| `sources.js` | You | The source kinds: host results a component may read |
+| `schema.js`, `kit.jsx` | No one | The only imports a folder may use; stable for components |
+| `generated/` | `bin/test-js` | Indexes of the folders; never edited by hand |
+| `internal/` | Library maintainers | Registry, slots, tiers, layout, validation and host binding |
+| `index.js`, `contract-entry.js` | No one | The entries hosts import (the latter without React) |
+
+## Adding a component
+
+Every component the model can use is one folder, named after it:
+`containers/<Name>` for a layout container that holds other components,
+`components/<Name>` for content. Both live in `packages/response-ui/src/openui`
+and follow the same rules. Adding or changing one touches only its folder.
+`bin/test-js` rejects a folder that imports anything but `../../schema.js` (from
+a contract), `../../kit.jsx` or a package (from a renderer), or files in the
+folder itself.
+
+1. Create `contract.js` in the folder. Its default export tells the model how to
+   use the component:
+   - `slot` (usually `"content"`), `description` and `props` (a function
+     returning a zod object; import `z`, `sourceRef` and `fromSource` from
+     `../../schema.js`). The description is the model's only usage guidance:
+     say when to use it and which sibling component to prefer instead.
+   - A container's `props` receives `slot` and names the slots its children
+     accept, such as `props: (slot) => z.object({children:
+     z.array(slot("content"))})`; its render.jsx draws them inside `Panel` from
+     the kit. Exactly one container is the `root`.
+   - For a component that reads a host result: `source` (a source kind),
+     `primary` when it makes that source visible, `shows` (what it displays,
+     matched against the source kind's needs), `owns` when it already includes
+     the source's summary, scope and rows, and `check(props, source)` for a
+     property rule.
+   - `order`, its tier among siblings: `alert`, `data` (default), `prose` or
+     `actions`. `note(props)` returns assistant-authored text it carries.
+   - `host: true` when each host must supply the interaction.
+2. Add `render.jsx` in the folder with the default renderer, importing from
+   `../../kit.jsx`. A `host` component may omit it, so each host's
+   `createResponseLibrary` override renders it. A `host` component's
+   `render.jsx` receives that override as `Host`.
+3. Run `bin/test-js`. It regenerates the indexes, prompt and validator, then
+   fails if a component has no renderer. Commit them with the folder.
+
+A host restyles a component by overriding it by name in `createResponseLibrary`;
+the override receives `{props, renderNode}` and the contract stays shared. In
+the Rails host each override is one file,
+`app/javascript/wulin_agent/openui/renderers/<Name>.jsx`, named after the
+component it restyles; `bin/test-js` indexes them and rejects a name that is not
+a declared component.
+
+## Adding a source kind
+
+Add one entry to `sourceKinds` in `sources.js` (the result `display`, its
+validator and what a composition must show), return that `display` from a host tool, and add its
+standalone view to `app/javascript/wulin_agent/components/resultViews.jsx`. No
+Ruby change is needed: the runner reads the accepted displays from the generated
+manifest.

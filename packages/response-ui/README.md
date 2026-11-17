@@ -31,9 +31,31 @@ import "@wulin/response-ui/styles.css";
 | `./envelope.v1.schema.json` | Envelope shape; kind-specific semantics still require registered validators |
 | `./styles.css` | Shared presentation styles/tokens; `wulin-agent-*` names are compatibility names |
 
-The host owns authorization, aggregate computation, filters/denominator, durable
-revisions, approval, transactions and writes. The package never derives business
-measures from fetched rows or turns model-provided controls into write authority.
+```text
+Host permissions / providers / HTTP / revisions / persistence
+                         ↓
+Host message or explicit-envelope adapter + trusted view/control registry
+                         ↓
+response-ui core / result and controlled form views / optional OpenUI surface
+                         ↓
+React / Recharts / Markdown / optional OpenUI renderer
+```
+
+- Shared: schema/value handling, draft confirmation checks, typed change preview,
+  native form defaults, injected design-system bindings, immutable result
+  rendering, snapshot export, explicit kind/role registry and bounded historical
+  read adapters.
+- Host: data access, measure semantics, authorization and full denominators,
+  source registration, live draft loading, approval, expiry, revision checks,
+  transactions, idempotency, transport and current-state export reads.
+- Wulin-specific: tool-name/approval correlation and assistant-ui message
+  selection. New hosts use explicit envelopes instead of copying them.
+- OpenUI-specific: the component vocabulary, parser validation, captured
+  reference binding, streaming ownership and fallback. The optional surface
+  grants none of these by itself.
+
+The package never derives business measures from fetched rows or turns
+model-provided controls into write authority.
 
 ## Presentation lifecycle
 
@@ -151,14 +173,10 @@ bin/test-js
 ```
 
 The build emits clean ESM artifacts; consumers do not need a JSX transform for
-package internals. The isolated-consumer acceptance (packed tarball, offline
-install without source symlinks/NODE_PATH, Python-produced snapshots, a separate
-React app without OpenUI) lives on the `test/response-host-acceptance` branch;
-see docs/intelligent-ui/reuse.md. Wulin keeps compatibility exports and its HTTP/approval adapter.
+package internals. Wulin keeps its HTTP/approval adapter outside the package.
 
-The package is not published. Remaining extensions include complex association
-inputs, reactive filters/drill-down, additional framework bindings and complete
-component TypeScript declarations. Do not infer those capabilities from the wire types.
+The package is not published; see docs/intelligent-ui/roadmap.md for what it
+still lacks. Do not infer missing capabilities from the wire types.
 
 ## Trusted value references (0.2)
 
