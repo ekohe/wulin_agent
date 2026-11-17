@@ -4,7 +4,7 @@ import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {AnalysisResult} from "../../packages/response-ui/src/index.js";
 import {analysisTable} from "../../packages/response-ui/src/core.js";
-import {previewAnalysis} from "../../app/javascript/wulin_agent/ui/previewData";
+import {previewAnalysis} from "../../app/javascript/wulin_agent/ui/preview/previewData";
 import {OpenUIResult} from "../../app/javascript/wulin_agent/openui/OpenUIResult";
 import {inspectPresentation} from "../../app/javascript/wulin_agent/openui/validation";
 import {exportTurn} from "../../app/javascript/wulin_agent/turnPresentation";

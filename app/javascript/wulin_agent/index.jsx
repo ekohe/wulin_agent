@@ -1,6 +1,6 @@
 import React from "react";
 import {createRoot} from "react-dom/client";
-import {PreviewApp} from "./ui/PreviewApp";
+import {PreviewApp} from "./ui/preview/PreviewApp";
 import {AgentApp} from "./components/AgentApp";
 import {syncWulinTheme} from "./syncWulinTheme";
 

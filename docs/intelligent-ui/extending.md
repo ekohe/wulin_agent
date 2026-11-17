@@ -1,12 +1,13 @@
 # Extending the chat UI
 
 Each extension is new files in one place, followed by `bin/test-js` and a commit
-of the regenerated files. No existing file needs editing.
+of the regenerated files. No existing file needs editing unless noted.
 
 | You want to | Add | Details |
 | --- | --- | --- |
 | Give the model a new component | `packages/response-ui/src/openui/components/<Name>/` (`containers/<Name>/` if it holds other components) with `contract.js` and `render.jsx` | [Adding a component](#adding-a-component) |
 | Restyle a component in the Rails host | `app/javascript/wulin_agent/openui/renderers/<Name>.jsx` | [Adding a component](#adding-a-component) |
+| Use a shadcn/ui or React Bits component | `node script/vendor.mjs add <source> <Name>`, then expose it from a semantic view in `app/javascript/wulin_agent/ui/` | [Vendored components](#vendored-components) |
 | Let components read a new kind of host result | An entry in `packages/response-ui/src/openui/sources.js` and its standalone view in `app/javascript/wulin_agent/components/resultViews.jsx` | [Adding a source kind](#adding-a-source-kind) |
 
 ## Layers
@@ -14,10 +15,14 @@ of the regenerated files. No existing file needs editing.
 ```text
 OpenUI component  model vocabulary: contract.js (what the model may write) + render.jsx (default look)
 host renderer     Rails look for one component: openui/renderers/<Name>.jsx
+semantic view     ui/primitives, ui/activity, ui/suggestion: Button, Tabs, Suggestion…
+vendored source   ui/vendor/shadcn, ui/vendor/reactbits: generated, never edited
 ```
 
-The model sees only contracts. A host renderer changes how one component looks
-in this host; the contract, and every other host, stay as they are.
+Each layer uses only the one below it. Host renderers and other components use
+semantic views, never `ui/vendor` (`spec/javascript/uiLayers.test.js`); a visual
+swap then changes one semantic view. The model sees only contracts, never the
+visual layers.
 
 ## Where things live
 
@@ -82,3 +87,28 @@ validator and what a composition must show), return that `display` from a host t
 standalone view to `app/javascript/wulin_agent/components/resultViews.jsx`. No
 Ruby change is needed: the runner reads the accepted displays from the generated
 manifest.
+
+## Vendored components
+
+```sh
+node script/vendor.mjs add shadcn accordion      # shadcn/ui registry name (new-york)
+node script/vendor.mjs add reactbits SpotlightCard  # reactbits.dev component name
+```
+
+`add` saves the registry item to `script/vendor/<source>/<Name>/snapshot.json`,
+fetches the shadcn components it builds on, regenerates `ui/vendor/<source>`,
+recompiles the scoped utility styles and lists any npm package still missing
+from `package.json`. Add those packages with exact versions, then run
+`spec/dummy/bin/build-assets`.
+
+Local changes go in `script/vendor/<source>/<Name>/adapt.mjs`, a default export
+that takes and returns the generated code; use `replace` and `replaceFirst` from
+`script/vendor/replace.mjs` so an upstream change fails instead of silently not
+applying. Run `node script/vendor.mjs` after editing one. CI regenerates
+everything and rejects a hand-edited generated file.
+
+- shadcn/ui (MIT): converted to JavaScript with the `wui:` utility prefix and
+  host hover colors. Only single-file components are supported.
+- React Bits (MIT + Commons Clause): its CSS moves into the scoped
+  `_reactbits.generated.scss`. Use it only in this host, never in
+  `packages/response-ui`, and never redistribute it on its own.

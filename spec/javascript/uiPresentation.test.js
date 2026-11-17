@@ -6,7 +6,7 @@ import {StructuredForm} from "../../app/javascript/wulin_agent/components/Struct
 import {formFields, parseChoiceValue} from "../../app/javascript/wulin_agent/structuredForm";
 import {isAnalysisResult} from "../../app/javascript/wulin_agent/analysisResult";
 import {canConfirmDraft} from "../../app/javascript/wulin_agent/editDraft";
-import {previewAnalysis, createPreviewDraft, previewDraftAction} from "../../app/javascript/wulin_agent/ui/previewData";
+import {previewAnalysis, createPreviewDraft, previewDraftAction} from "../../app/javascript/wulin_agent/ui/preview/previewData";
 
 test("forms preserve invalid choices, false, zero and decimal strings", () => {
   const form = {version: 1, schema: {type: "object", properties: {

@@ -55,21 +55,8 @@
   color: var(--wulin-agent-text-muted);
 }
 
-.wulin-agent-spinner {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--wulin-agent-border);
-  border-top-color: var(--wulin-agent-main);
-  border-radius: 50%;
-  animation: wulin-agent-spin 0.7s linear infinite;
-  flex-shrink: 0;
-}
-
-@keyframes wulin-agent-spin {
-  to {
-    transform: rotate(360deg);
-  }
+#wulin-agent-root .wulin-agent-thread__working .lattice-loader {
+  font-size: inherit;
 }
 
 .wulin-agent-message {

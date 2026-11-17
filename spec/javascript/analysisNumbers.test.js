@@ -4,7 +4,7 @@ import {normalizeResultNumbers} from "../../packages/response-ui/src/core.js";
 import {isAnalysisResult} from "../../app/javascript/wulin_agent/analysisResult";
 import {toAssistantUiMessages} from "../../app/javascript/wulin_agent/messageMapper";
 import {streamResponse} from "../../app/javascript/wulin_agent/runtime/streamResponse";
-import {previewAnalysis} from "../../app/javascript/wulin_agent/ui/previewData";
+import {previewAnalysis} from "../../app/javascript/wulin_agent/ui/preview/previewData";
 
 function decimalSnapshot() {
   const snapshot = structuredClone(previewAnalysis);

@@ -1,7 +1,7 @@
 import {useMemo, useId, useEffect, useState} from "react";
 import {useOverflow} from "../../../../packages/response-ui/src/useOverflow.js";
 import {Button} from "../ui/primitives";
-import {StatusMark} from "./StatusMark";
+import {ToolStatus} from "./ToolStatus";
 import {toolLabel, toolStatus} from "../toolOutcome";
 import {strings} from "../strings";
 
@@ -42,7 +42,7 @@ function resultSummary(result) {
 export function ExecutionStep({tool}) {
   const summary = resultSummary(tool.result);
   return <details className="wulin-agent-execution-step">
-    <summary><span title={tool.toolName}>{toolLabel(tool.toolName)}</span><StatusMark status={toolStatus(tool)} /></summary>
+    <summary><span title={tool.toolName}>{toolLabel(tool.toolName)}</span><ToolStatus status={toolStatus(tool)} /></summary>
     {summary && <p className="wulin-agent-execution-step__summary">{summary}</p>}
     <RawData label={strings.parameters} value={tool.args || {}} />
     <RawData label={strings.toolResult} value={tool.result} />

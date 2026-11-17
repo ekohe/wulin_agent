@@ -5,7 +5,7 @@ import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {RecordResult, AnalysisResult, ResponseSurface, ChartResult} from "../../packages/response-ui/src/index.js";
 import {isAnalysisResult} from "../../packages/response-ui/src/core.js";
-import {previewAnalysis} from "../../app/javascript/wulin_agent/ui/previewData";
+import {previewAnalysis} from "../../app/javascript/wulin_agent/ui/preview/previewData";
 import {createTurnParts} from "../../app/javascript/wulin_agent/turnParts";
 
 test("portable entry renders canonical data without agent providers or browser globals", () => {

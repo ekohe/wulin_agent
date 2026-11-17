@@ -18,7 +18,7 @@ import {
   hasSavedResponse,
 } from "../messageMapper";
 import {IconButton} from "./IconButton";
-import {StatusMark} from "./StatusMark";
+import {ToolStatus} from "./ToolStatus";
 import { useThreadRunning } from "../useThreadRunning";
 import {strings} from "../strings";
 import {ConfirmDialog} from "./ConfirmDialog";
@@ -388,8 +388,8 @@ export function ConversationHistory({
                   }}
                 >
                   <span className="wulin-agent-history__item-text">{item.title}</span>
-                  {isRunning && <StatusMark status="running" />}
-                  {isAwaiting && <StatusMark status="awaiting_approval" />}
+                  {isRunning && <ToolStatus status="running" />}
+                  {isAwaiting && <ToolStatus status="awaiting_approval" />}
                 </button>
                 {!isRunning && (
                   <div className="wulin-agent-history__item-actions">

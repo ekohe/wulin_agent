@@ -1,4 +1,4 @@
-import {Tabs, TabsList, TabsTrigger, TabsContent} from "../ui/shadcn/tabs";
+import {Tabs, TabsList, TabsTrigger, TabsContent} from "../ui/primitives";
 import {useState} from "react";
 
 export function ResponseTabs({items, label = "Response views"}) {
