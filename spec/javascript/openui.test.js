@@ -9,7 +9,6 @@ import {
 import {
   LIBRARY_ID,
   contractLibrary,
-  sourceKinds,
   OPENUI_VERSION,
 } from "../../app/javascript/wulin_agent/openui/contract";
 import {planTurn} from "../../app/javascript/wulin_agent/turnPresentation";
@@ -51,26 +50,9 @@ test("validates actual OpenUI compositions bound to host results", () => {
   assert.match(contractLibrary.prompt(), /DraftEditor\(source: string\)/);
 });
 
-test("shipped server schema and model instructions match the frontend contract", () => {
-  assert.deepEqual(
-    JSON.parse(readFileSync("lib/wulin_agent/openui/schema.json", "utf8")),
-    contractLibrary.toJSONSchema(),
-  );
-  const prompt = contractLibrary.prompt({
-    preamble:
-      "Write OpenUI Lang inside the present_openui ui argument. The syntax below applies only to that argument, not to ordinary chat text.",
-  });
-  assert.equal(
-    readFileSync("lib/wulin_agent/openui/prompt.txt", "utf8"),
-    prompt + "\n",
-  );
-});
-
-test('the server manifest and the pinned runtime follow the contract',()=>{
-  const manifest=JSON.parse(readFileSync('lib/wulin_agent/openui/manifest.json','utf8'));
-  assert.deepEqual(manifest,{library:LIBRARY_ID,runtime_version:OPENUI_VERSION,source_displays:Object.values(sourceKinds).map(kind=>kind.display)});
-  const pkg=JSON.parse(readFileSync('package.json','utf8'));
-  for(const name of ['@openuidev/react-lang','@openuidev/lang-core'])assert.equal(pkg.dependencies[name],OPENUI_VERSION);
+test("the pinned OpenUI runtime matches the contract", () => {
+  const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+  for (const name of ["@openuidev/react-lang", "@openuidev/lang-core"]) assert.equal(pkg.dependencies[name], OPENUI_VERSION);
 });
 
 test("rejects missing/unused sources, fabricated metrics, unsafe wiring and duplicate displays", () => {

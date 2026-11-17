@@ -32,23 +32,15 @@ Sources retain identity while notes stream. A standalone result can transition
 once to a completed composition owner; this is different from remounting its chart
 on every update. A future single-slot turn renderer may remove that transition.
 
-## Independent host acceptance
-
-An isolated Python/SQLite host that installs the packed tarball (no Wulin source,
-Rails, assistant-ui, Wulin theme provider or OpenUI SDK) is kept outside the main
-line on the `test/response-host-acceptance` branch. It checks actor-scoped
-denominators, exact costs, observed time buckets, empty results and controlled
-draft save/validate/confirm/reload behavior. Check out that branch and run
-`node script/test-response-host.mjs` to reproduce it. Browser checks complement
-these deterministic tests; they do not claim real-model routing.
-
 ## Remaining work
 
-The private distribution is suitable for internal integration trials. Complex
-association fields, reactive actions/drill-down, further frameworks, complete UI
+The private distribution is suitable for internal integration trials. Before
+publishing it or promising compatibility, add an independent non-Rails host
+acceptance suite; none is maintained on the main line. Complex association
+fields, reactive actions/drill-down, further frameworks and complete UI
 component type declarations remain future work. Add
 average/rate/comparison/fiscal-calendar capabilities only with host-defined
-contracts. Publishing or assigning a public compatibility promise is a separate step.
+contracts.
 
 See [package API](../../packages/response-ui/README.md), [contracts](contracts.md)
 and [acceptance scenarios](scenarios.md).

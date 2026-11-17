@@ -76,12 +76,15 @@ folder itself.
    `../../kit.jsx`. A `host` component may omit it, so each host's
    `createResponseLibrary` override renders it. A `host` component's
    `render.jsx` receives that override as `Host`.
-3. Run `bin/test-js`. It regenerates `generated/`, the prompt, schema and
-   validator, then fails if a component has no renderer. Commit them with the
-   folder; CI rejects a stale copy.
+3. Run `bin/test-js`. It regenerates the indexes, prompt and validator, then
+   fails if a component has no renderer. Commit them with the folder.
 
 A host restyles a component by overriding it by name in `createResponseLibrary`;
-the override receives `{props, renderNode}` and the contract stays shared.
+the override receives `{props, renderNode}` and the contract stays shared. In
+the Rails host each override is one file,
+`app/javascript/wulin_agent/openui/renderers/<Name>.jsx`, named after the
+component it restyles; `bin/test-js` indexes them and rejects a name that is not
+a declared component.
 
 ### Adding a source kind
 
@@ -115,15 +118,15 @@ across the turn. No layout repair reruns a query or grants write authority.
 
 ## Generated artifacts and deployment
 
-`bin/test-js` regenerates them before every test run. To regenerate without
-running the tests:
+`bin/test-js` runs `script/build-openui.mjs` before the tests. It writes the
+component indexes (`packages/response-ui/src/openui/generated`,
+`app/javascript/wulin_agent/openui/generated`) and the server files in
+`lib/wulin_agent/openui`: `prompt.txt`, `manifest.json`, `validator.cjs` and the
+license notices. They are committed because the gem and its hosts read them as
+files; the gemspec packages tracked files using git ls-files. `.gitattributes`
+marks them `linguist-generated`, and CI fails when any differs from a fresh
+build.
 
-```sh
-OPENUI_TELEMETRY_DISABLED=1 node script/build-openui.mjs
-```
-
-Commit `lib/wulin_agent/openui/{prompt.txt,schema.json,manifest.json,validator.cjs}`
-and the license notices. The gemspec packages tracked files using git ls-files.
 The validator is self-contained: server-side npm modules are not required, but
 **Node >=22 on PATH is required in opted-in deployments**. Validation is limited to
 16,000 UI bytes, eight unique references, five seconds and a 96 MiB Node heap.
@@ -169,8 +172,9 @@ message cannot settle a grant. The server remains the authority for approval.
 ## Reuse and acceptance
 
 Presentation views (`DraftPanel`, `ResponseTabs`, `AnalysisSummary`) do not
-import the OpenUI SDK. Host adapters provide canonical results; the OpenUI binding
-module registers these React implementations. Read-only result views live in `packages/response-ui`; see [package reuse](reuse.md).
+import the OpenUI SDK. Host adapters provide canonical results; the Rails host
+binds these views to OpenUI components through `openui/renderers/`. Read-only
+result views live in `packages/response-ui`; see [package reuse](reuse.md).
 Reuse the contracts and adapter checks without copying demo business rules.
 
 Verify natural prompts without UI vocabulary; correct fields and tool counts;

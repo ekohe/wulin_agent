@@ -13,5 +13,8 @@ What you do not edit: `generated/` (written by `bin/test-js`), `internal/` (the
 library), `schema.js` and `kit.jsx` (the stable surface for folders), and the
 entries `index.js` and `contract-entry.js`.
 
-After a change, run `bin/test-js` and commit the regenerated files. See "Adding
-a component" in `docs/intelligent-ui/openui.md`.
+The Rails host restyles a component with one file named after it in
+`app/javascript/wulin_agent/openui/renderers/`.
+
+After a change, run `bin/test-js` and commit the regenerated files. All
+extension points: `docs/intelligent-ui/extending.md`.

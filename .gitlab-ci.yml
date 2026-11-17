@@ -58,8 +58,8 @@ rspec:
     - bundle exec rspec
     # regenerates the OpenUI artifacts, then runs the chat UI's unit tests
     - bin/test-js
-    # the checked-in prompt, schema, validator and component indexes must match the contracts
-    - git diff --exit-code lib/wulin_agent/openui packages/response-ui/src/openui/generated
+    # every file .gitattributes marks as generated must match a fresh build
+    - git diff --exit-code -- ':(attr:linguist-generated)'
 
 # Gems only: linting needs neither Node, the assets nor the database.
 standardrb:

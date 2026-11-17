@@ -12,19 +12,8 @@ export const OPENUI_VERSION = "1.1.0";
 // names its tier; the numbers live here so the tiers keep their relative order.
 export const tiers = Object.freeze({alert: 0, data: 1, prose: 2, actions: 3});
 
-// Components live in ../containers and ../components, one folder each. A contract
-// declares:
-//   root     the one component a program starts from
-//   slot     where the component may be placed; containers name the slots
-//            their children accept through props(slot)
-//   source   the source kind it reads; primary when it makes that source visible
-//   shows    what it displays of its source, matched against sourceKinds.needs
-//   owns     it already includes its source's summary, scope and rows
-//   inline   its children belong to the enclosing panel
-//   order    its tier among siblings once a panel has an owning component
-//   note     assistant-authored text it carries
-//   check    a property rule against the bound source
-//   host     each host supplies its interaction (see createResponseLibrary)
+// Contracts come from ../containers and ../components; each field is described
+// under "Adding a component" in docs/intelligent-ui/openui.md.
 function checked(component) {
   const {name, source, order} = component;
   if (source && !Object.hasOwn(sourceKinds, source)) throw new TypeError(`${name} reads an unknown source kind: ${source}`);

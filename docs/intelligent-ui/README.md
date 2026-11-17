@@ -30,6 +30,7 @@ contracts. The dummy opts in; other hosts default to `config.openui_enabled = fa
 | [Response contracts](contracts.md) | Roles, result selection, saved snapshots, filters and export |
 | [OpenUI adapter](openui.md) | Component versions, validation, streaming, generated artifacts and deployment |
 | [Edit drafts](edit-drafts.md) | Host adapter API, revision checks, validation and transaction guarantees |
+| [Extending the chat UI](extending.md) | Where to add OpenUI components, host renderers and source kinds |
 | [Presentation styleguide](styleguide.md) | Typography, density, shared forms and diagnostic disclosures |
 | [Package reuse](reuse.md) | Portable rendering boundary and remaining integration work |
 
@@ -41,7 +42,6 @@ conversation, form, composer, data, dialog and result modules. Existing color
 contrast checks still apply. Hosts can override presentation tokens.
 
 ```sh
-OPENUI_TELEMETRY_DISABLED=1 node script/build-openui.mjs
 bin/test-js
 bundle exec rspec
 bundle exec standardrb
