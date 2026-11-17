@@ -1,4 +1,5 @@
 // Keep cascade order explicit; themes and presentation remain host-configurable.
+@use "wulin_agent/reactbits.generated" as reactbits;
 @use "wulin_agent/shell";
 @use "wulin_agent/standards";
 @use "wulin_agent/conversation";

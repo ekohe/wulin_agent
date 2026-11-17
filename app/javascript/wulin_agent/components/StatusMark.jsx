@@ -1,22 +1,17 @@
+import {ActivityStatus} from "../ui/activity";
 import {strings} from "../strings";
 
-const MARKS = {
-  running: {icon: "sync", label: strings.status.running},
-  awaiting_approval: {icon: "pending_actions", label: strings.awaitingApproval},
-  complete: {icon: "check", label: strings.status.complete},
-  rejected: {icon: "block", label: strings.status.rejected},
-  expired: {icon: "timer_off", label: strings.status.expired},
-  failed: {icon: "error", label: strings.status.failed},
+// `phase` is the lifecycle the status glyph draws.
+export const STATUS_MARKS = {
+  running: {phase: "running", label: strings.status.running},
+  awaiting_approval: {phase: "pending", label: strings.awaitingApproval},
+  complete: {phase: "done", label: strings.status.complete},
+  rejected: {phase: "cancelled", label: strings.status.rejected},
+  expired: {phase: "cancelled", label: strings.status.expired},
+  failed: {phase: "failed", label: strings.status.failed},
 };
 
 export function StatusMark({status}) {
-  const mark = MARKS[status];
-  if (!mark) return null;
-
-  return (
-    <span className={`wulin-agent-status wulin-agent-status--${status}`}>
-      <span className="material-icons" aria-hidden="true">{mark.icon}</span>
-      {mark.label}
-    </span>
-  );
+  const mark = Object.hasOwn(STATUS_MARKS, status) ? STATUS_MARKS[status] : null;
+  return mark && <ActivityStatus status={status} {...mark} />;
 }

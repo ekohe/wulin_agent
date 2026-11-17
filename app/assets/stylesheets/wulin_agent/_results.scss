@@ -132,3 +132,14 @@
 .wulin-agent-conversation-details > .wulin-agent-result-details { margin: 0; min-width: 0; }
 .wulin-agent-conversation-details > .wulin-agent-result-details[open] { flex-basis: 100%; }
 .wulin-agent-composition-note { margin: 0; }
+
+#wulin-agent-root .wulin-agent-suggestion {
+  display: inline-block;
+  padding: 0;
+  border-radius: var(--wulin-agent-radius);
+
+  .wulin-agent-openui__follow-up {
+    border: 0;
+    background: transparent;
+  }
+}

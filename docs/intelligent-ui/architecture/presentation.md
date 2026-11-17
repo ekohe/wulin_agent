@@ -116,6 +116,12 @@ server draft authorization changes with this visual layer.
 - `ui/shadcn`: adapted official MIT source, registry snapshots and hashes in
   `script/shadcn`; no runtime registry fetch. Update with
   `node script/import-shadcn.mjs`, review the diff and preserve license notices.
+- `ui/reactbits`: adapted React Bits source (MIT + Commons Clause) for activity
+  feedback; snapshots and hashes in `script/reactbits`, no runtime registry
+  fetch. Update with `node script/import-reactbits.mjs`. Requires `motion`.
+- `ui/activity`, `ui/suggestion`: semantic views (`ActivityStatus`,
+  `WorkingIndicator`, `Suggestion`). Replace an implementation there; callers pass host status, labels and
+  callbacks only. The OpenUI `FollowUp` component renders as a `Suggestion`.
 - `ui/primitives`: receiving-project adapter; schema type parsing, data loading
   and writes stay outside primitives. `ui/theme` places overlays inside the chat root.
 - `script/build-ui.mjs`: compile prefixed utilities without Preflight, scope all

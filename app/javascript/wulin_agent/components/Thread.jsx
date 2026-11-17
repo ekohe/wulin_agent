@@ -32,7 +32,7 @@ import {
   useShowTurnRole,
   useTurnExport,
 } from "../useShowTurnFeedback";
-import {LoadingSpinner} from "./LoadingSpinner";
+import {WorkingIndicator} from "../ui/activity";
 
 function MessageFeedback() {
   const show = useShowTurnFeedback();
@@ -154,16 +154,7 @@ function ThreadWorkingIndicator({conversationStatus}) {
   if (conversationStatus !== "running" && !threadRunning) return null;
   const label = step ? strings.workingOn(toolLabel(step)) : strings.working;
 
-  return (
-    <div
-      className="wulin-agent-thread__working"
-      role="status"
-      aria-live="polite"
-    >
-      <LoadingSpinner />
-      <span>{label}</span>
-    </div>
-  );
+  return <WorkingIndicator label={label} />;
 }
 
 function ThreadComposer({conversationRunning}) {

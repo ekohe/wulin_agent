@@ -227,29 +227,34 @@ nav ul.right .wulin-agent-toggle-slot {
   font-weight: 600;
   line-height: 1;
   color: var(--wulin-agent-text);
+  --wulin-agent-status-size: 14px;
 }
 
 .wulin-agent-status .material-icons {
-  font-size: 14px;
+  font-size: var(--wulin-agent-status-size);
+  color: var(--wulin-agent-status-tone);
 }
 
-.wulin-agent-status--running .material-icons {
-  color: var(--wulin-agent-info);
+#wulin-agent-root .wulin-agent-status .status-mark__glyph {
+  width: var(--wulin-agent-status-size);
+  height: var(--wulin-agent-status-size);
 }
-.wulin-agent-status--complete .material-icons {
-  color: var(--wulin-agent-success);
+
+.wulin-agent-status--running {
+  --wulin-agent-status-tone: var(--wulin-agent-info);
 }
-.wulin-agent-status--rejected .material-icons {
-  color: var(--wulin-agent-warning-strong);
+.wulin-agent-status--complete {
+  --wulin-agent-status-tone: var(--wulin-agent-success);
 }
-.wulin-agent-status--expired .material-icons {
-  color: var(--wulin-agent-aborted-strong);
+.wulin-agent-status--rejected,
+.wulin-agent-status--awaiting_approval {
+  --wulin-agent-status-tone: var(--wulin-agent-warning-strong);
 }
-.wulin-agent-status--awaiting_approval .material-icons {
-  color: var(--wulin-agent-warning-strong);
+.wulin-agent-status--expired {
+  --wulin-agent-status-tone: var(--wulin-agent-aborted-strong);
 }
-.wulin-agent-status--failed .material-icons {
-  color: var(--wulin-agent-error-strong);
+.wulin-agent-status--failed {
+  --wulin-agent-status-tone: var(--wulin-agent-error-strong);
 }
 
 .wulin-agent-body {
