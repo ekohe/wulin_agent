@@ -21,11 +21,11 @@ RSpec.describe WulinAgent::ListRecordsFilterNormalizer do
 
     it "wraps include values for substring search" do
       result = described_class.normalize(
-        [{"column" => "content", "value" => "技术目录", "operator" => "include"}]
+        [{"column" => "content", "value" => "Technical catalog", "operator" => "include"}]
       )
 
       expect(result.first["operator"]).to eq("include")
-      expect(result.first["value"]).to eq("%技术目录%")
+      expect(result.first["value"]).to eq("%Technical catalog%")
     end
 
     it "treats contains like include" do
