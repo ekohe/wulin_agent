@@ -56,8 +56,10 @@ rspec:
   script:
     - bundle exec rake app:db:test:prepare
     - bundle exec rspec
-    # the chat UI's unit tests, bundled with the esbuild build-assets installed
+    # regenerates the OpenUI artifacts, then runs the chat UI's unit tests
     - bin/test-js
+    # the checked-in prompt, schema and validator must match the contract
+    - git diff --exit-code lib/wulin_agent/openui
 
 # Gems only: linting needs neither Node, the assets nor the database.
 standardrb:

@@ -1,3 +1,6 @@
+import {FormSurface} from "./FormSurface";
+import {formatScalar} from "../presentationFormat";
+import {Button} from "../ui/primitives";
 import {useEffect, useState} from "react";
 import {
   isDestructiveToolName,
@@ -7,6 +10,8 @@ import {
 } from "../approvalDrafts";
 import {serverNow} from "../serverClock";
 import {strings} from "../strings";
+import {formFields, fieldError} from "../structuredForm";
+import {StructuredForm} from "./StructuredForm";
 
 const SOON_SECONDS = 60;
 
@@ -15,7 +20,9 @@ const SOON_SECONDS = 60;
 function useSecondsLeft(expiresAt) {
   const deadline = expiresAt ? Date.parse(expiresAt) : NaN;
   const left = () => Math.max(0, Math.ceil((deadline - serverNow()) / 1000));
-  const [seconds, setSeconds] = useState(() => (Number.isNaN(deadline) ? null : left()));
+  const [seconds, setSeconds] = useState(() =>
+    Number.isNaN(deadline) ? null : left(),
+  );
 
   useEffect(() => {
     if (Number.isNaN(deadline)) return undefined;
@@ -34,13 +41,19 @@ function useSecondsLeft(expiresAt) {
 export function ApprovalCard({toolName, args, approval, respondToApproval}) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(args);
-  const [draftText, setDraftText] = useState(() => JSON.stringify(args ?? {}, null, 2));
+  const [draftText, setDraftText] = useState(() =>
+    JSON.stringify(args ?? {}, null, 2),
+  );
   const [parseError, setParseError] = useState("");
   const destructive = isDestructiveToolName(toolName);
   const hasArgs = args && Object.keys(args).length > 0;
   const flat = hasArgs && isFlatApprovalArgs(args);
   const secondsLeft = useSecondsLeft(approval?.expiresAt);
   const expired = secondsLeft === 0;
+  const fields = formFields(approval?.form, draft);
+  const invalid =
+    Boolean(parseError) ||
+    Boolean(fields?.some((field) => fieldError(field, strings)));
 
   useEffect(() => {
     setDraft(args);
@@ -49,7 +62,7 @@ export function ApprovalCard({toolName, args, approval, respondToApproval}) {
   }, [args]);
 
   const handleApprove = () => {
-    if (parseError) return;
+    if (invalid || expired) return;
     if (approval?.id) setApprovalDraft(approval.id, draft);
     respondToApproval({approved: true});
     setEditing(false);
@@ -88,34 +101,74 @@ export function ApprovalCard({toolName, args, approval, respondToApproval}) {
     "wulin-agent-approval",
     "wulin-agent-approval--pending",
     destructive ? "wulin-agent-approval--destructive" : "",
-  ].filter(Boolean).join(" ");
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
-    <div className={cardClass}>
-      <p className="wulin-agent-approval__title">
-        <span className="wulin-agent-approval__tool">{toolName}</span>
-        {" "}{strings.requiresApproval}
-      </p>
+    <FormSurface className={cardClass} aria-label={strings.approvalTitles[toolName] || toolName}>
+      <header className="wulin-agent-result-header">
+        <div><p className="wulin-agent-result-eyebrow">{strings.reviewRequest}</p>
+        <h3>{strings.approvalTitles[toolName] || toolName}</h3></div>
+        <span className="wulin-agent-state" role="status">{strings.reviewRequired}</span>
+      </header>
+      <p className="wulin-agent-result-description">{strings.approvalReviewHint}</p>
       {expired ? (
-        <p className="wulin-agent-approval__expired" role="status">{strings.approvalExpired}</p>
-      ) : secondsLeft != null && (
-        <p className={`wulin-agent-approval__expiry${secondsLeft <= SOON_SECONDS ? " wulin-agent-approval__expiry--soon" : ""}`}>
-          {strings.approvalExpiresIn(secondsLeft)}
+        <p className="wulin-agent-approval__expired" role="status">
+          {strings.approvalExpired}
+        </p>
+      ) : (
+        secondsLeft != null && (
+          <p
+            className={`wulin-agent-approval__expiry${secondsLeft <= SOON_SECONDS ? " wulin-agent-approval__expiry--soon" : ""}`}
+          >
+            {strings.approvalExpiresIn(secondsLeft)}
+          </p>
+        )
+      )}
+      {invalid && !expired && (
+        <p className="wulin-agent-approval__error" role="alert">
+          {strings.approvalNeedsCorrection}
         </p>
       )}
-      {hasArgs && (
-        editing && !expired ? (
+      {fields?.some((field) => field.readOnly) && <dl className="wulin-agent-approval__identity">
+        {fields.filter((field) => field.readOnly).map((field) => <div key={field.path.join(".")}>
+          <dt>{field.title || field.path.join(" · ")}</dt><dd>{String(field.value ?? "—")}</dd>
+        </div>)}
+      </dl>}
+      {hasArgs &&
+        (editing && !expired ? (
           <>
-            <textarea
-              className="wulin-agent-approval__args wulin-agent-approval__textarea"
-              value={draftText}
-              aria-invalid={Boolean(parseError)}
-              onChange={handleDraftChange}
-            />
+            {fields ? (
+              <StructuredForm
+                fields={fields.filter((field) => !field.readOnly)}
+                value={draft}
+                onChange={(value) => {
+                  setDraft(value);
+                  setDraftText(JSON.stringify(value, null, 2));
+                }}
+              />
+            ) : (
+              <textarea
+                className="wulin-agent-approval__args wulin-agent-approval__textarea"
+                value={draftText}
+                aria-invalid={Boolean(parseError)}
+                onChange={handleDraftChange}
+              />
+            )}
             {parseError && (
-              <p className="wulin-agent-approval__error" role="alert">{parseError}</p>
+              <p className="wulin-agent-approval__error" role="alert">
+                {parseError}
+              </p>
             )}
           </>
+        ) : fields ? (
+          <dl className="wulin-agent-approval__fields">
+            {fields.filter((field) => !field.readOnly).map((field) => <div key={field.path.join(".")}>
+              <dt>{field.title || field.path.join(" · ")}</dt>
+              <dd>{formatScalar(field.value, field)}</dd>
+            </div>)}
+          </dl>
         ) : flat ? (
           <dl className="wulin-agent-approval__fields">
             {Object.entries(args).map(([key, value]) => (
@@ -129,45 +182,61 @@ export function ApprovalCard({toolName, args, approval, respondToApproval}) {
           <pre className="wulin-agent-approval__args">
             {JSON.stringify(args, null, 2)}
           </pre>
-        )
-      )}
-      <div className="wulin-agent-approval__actions">
+        ))}
+      <footer className="wulin-agent-draft-footer"><div className="wulin-agent-draft-actions">
         {expired ? (
-          <button type="button" className="wulin-agent-approval__reject" onClick={handleDismiss}>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={handleDismiss}
+          >
             {strings.dismiss}
-          </button>
+          </Button>
         ) : !editing ? (
           <>
-            <button type="button" className="wulin-agent-approval__edit" onClick={() => setEditing(true)}>
-              {strings.edit}
-            </button>
-            <button
+            <Button
               type="button"
-              className={`wulin-agent-approval__approve${destructive ? " wulin-agent-approval__approve--danger" : ""}`}
-              onClick={handleApprove}
+              variant="outline"
+              onClick={() => setEditing(true)}
             >
-              {strings.approve}
-            </button>
-            <button type="button" className="wulin-agent-approval__reject" onClick={handleReject}>
-              {strings.reject}
-            </button>
+              {strings.edit}
+            </Button>
+            <Button
+              type="button"
+              variant={destructive ? "destructive" : "primary"}
+              onClick={handleApprove}
+              disabled={invalid}
+            >
+              {strings.approvalActions[toolName] || strings.approve}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={handleReject}
+            >
+              {strings.decline}
+            </Button>
           </>
         ) : (
           <>
-            <button
+            <Button
               type="button"
-              className={`wulin-agent-approval__approve${destructive ? " wulin-agent-approval__approve--danger" : ""}`}
+              variant={destructive ? "destructive" : "primary"}
               onClick={handleApprove}
-              disabled={Boolean(parseError)}
+              disabled={invalid}
             >
-              {strings.saveAndApprove}
-            </button>
-            <button type="button" className="wulin-agent-approval__reject" onClick={handleCancel}>
+              {strings.approvalActions[toolName] || strings.saveAndApprove}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={handleCancel}
+            >
               {strings.cancel}
-            </button>
+            </Button>
           </>
         )}
-      </div>
-    </div>
+      </div></footer>
+    </FormSurface>
   );
 }

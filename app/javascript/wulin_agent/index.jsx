@@ -1,5 +1,6 @@
 import React from "react";
 import {createRoot} from "react-dom/client";
+import {PreviewApp} from "./ui/PreviewApp";
 import {AgentApp} from "./components/AgentApp";
 import {syncWulinTheme} from "./syncWulinTheme";
 
@@ -22,7 +23,7 @@ function mountRoot() {
     (page || document.body).appendChild(el);
     if (page) document.title = page.dataset.title;
     syncWulinTheme(el);
-    root.render(<AgentApp fullPage={Boolean(page)} />);
+    root.render(page?.dataset.uiPreview === "true" ? <PreviewApp /> : <AgentApp fullPage={Boolean(page)} />);
   }
 
   syncPage();

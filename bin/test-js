@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs the chat UI's unit tests (spec/javascript/*.test.js) with node:test.
+# Regenerates the OpenUI prompt, schema and validator from the contract, then
+# runs the chat UI's unit tests (spec/javascript/*.test.js) with node:test.
 # The modules import one another without file extensions, as hosts bundle
 # them, so each test is bundled first with the esbuild the dummy host
 # installs (spec/dummy/bin/build-assets). No other dependency is needed.
@@ -11,6 +12,8 @@ if [ ! -x "$esbuild" ]; then
   echo "bin/test-js: $esbuild is missing; run spec/dummy/bin/build-assets first" >&2
   exit 1
 fi
+
+OPENUI_TELEMETRY_DISABLED=1 node script/build-openui.mjs
 
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT

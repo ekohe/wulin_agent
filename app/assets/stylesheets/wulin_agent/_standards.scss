@@ -1,0 +1,25 @@
+// Conversation presentation contract. Host overrides belong on the engine root.
+#wulin-agent-root {
+  --wulin-agent-result-radius: 12px;
+  --wulin-agent-result-padding: 20px;
+  --wulin-agent-result-gap: 20px;
+  --wulin-agent-font-body: 15px;
+  --wulin-agent-font-caption: 13px;
+  --wulin-agent-font-title: 20px;
+  --wulin-agent-type-small: 13px;
+  --wulin-agent-type-control: 14px;
+  --wulin-agent-supporting-size: 12px;
+  --wulin-agent-supporting-style: normal;
+  --wulin-agent-supporting-gap: 8px;
+  --wulin-agent-diagnostic-max-height: 240px;
+  --wulin-agent-space-1: 4px;
+  --wulin-agent-space-2: 8px;
+  --wulin-agent-space-3: 12px;
+  --wulin-agent-space-4: 16px;
+  --wulin-agent-space-6: 24px;
+  --wulin-agent-control-height: 40px;
+  --wulin-agent-action-height: 28px;
+  --wulin-agent-action-icon-size: 16px;
+  --wulin-agent-icon-label-gap: var(--wulin-agent-space-1);
+  --wulin-agent-surface-radius: 8px;
+}

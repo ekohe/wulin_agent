@@ -21,6 +21,18 @@ async function last(iterator) {
 
 const shape = (content) => content.map((part) => part.type === "text" ? `text:${part.text}` : `call:${part.toolCallId}`);
 
+test("keeps the server form descriptor on a streamed approval", async () => {
+  const form = {version: 1, schema: {type: "object", properties: {enabled: {type: "boolean"}}}};
+  const result = {status: "approval_required", approval_token: "tok", form};
+  const update = await last(streamResponse(body([
+    'b:{"toolCallId":"call_1","toolName":"enable"}',
+    'c:{"enabled":false}',
+    `a:${JSON.stringify({toolCallId: "call_1", result})}`,
+  ])));
+  assert.deepEqual(update.content[0].approval.form, form);
+  assert.equal(update.content[0].args.enabled, false);
+});
+
 test("streams text and tool calls in the order they arrive", async () => {
   const update = await last(streamResponse(body([
     '0:"Let me check."',

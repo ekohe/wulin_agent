@@ -1,3 +1,5 @@
+import {normalizeResultNumbers} from "../../../../packages/response-ui/src/analysisNumbers.js";
+import {LIBRARY_ID} from "../../../../packages/response-ui/src/openui/contract.js";
 import {parseDataStream} from "../parseDataStream";
 import {createTurnParts, findApprovedCall} from "../turnParts";
 
@@ -7,7 +9,7 @@ import {createTurnParts, findApprovedCall} from "../turnParts";
 export async function* streamResponse(body, existingToolCalls = []) {
   const isResume = existingToolCalls.length > 0;
   const knownToolCallIds = new Set(
-    existingToolCalls.map((part) => part.toolCallId)
+    existingToolCalls.map((part) => part.toolCallId),
   );
   // What this run adds, in arrival order. On a resume assistant-ui appends it
   // after the message's existing content.
@@ -31,12 +33,38 @@ export async function* streamResponse(body, existingToolCalls = []) {
     }
 
     return (
-      byId(turn.toolCalls()) || turn.toolCalls().find((part) => part.toolName === event.name)
+      byId(turn.toolCalls()) ||
+      turn.toolCalls().find((part) => part.toolName === event.name)
     );
   }
 
   for await (const event of parseDataStream(body)) {
     switch (event.type) {
+      case "openui_preview": {
+        let call = turn
+          .toolCalls()
+          .find((part) => part.toolCallId === event.toolCallId);
+        if (!call) {
+          call = {
+            type: "tool-call",
+            toolCallId: event.toolCallId,
+            toolName: "present_openui",
+            args: {},
+            argsText: "",
+          };
+          turn.addToolCall(call);
+        }
+        call.result = normalizeResultNumbers({
+          display: "openui",
+          version: 1,
+          library: LIBRARY_ID,
+          streaming: true,
+          ui: event.ui,
+          sources: event.sources,
+        });
+        yield snapshot();
+        break;
+      }
       case "text_delta":
         turn.appendText(event.content);
         yield snapshot();
@@ -47,9 +75,9 @@ export async function* streamResponse(body, existingToolCalls = []) {
           break;
         }
 
-        const exists = turn.toolCalls().find(
-          (part) => part.toolCallId === event.toolCallId
-        );
+        const exists = turn
+          .toolCalls()
+          .find((part) => part.toolCallId === event.toolCallId);
 
         if (!exists) {
           turn.addToolCall({
@@ -91,6 +119,7 @@ export async function* streamResponse(body, existingToolCalls = []) {
             call.approval = {
               id: event.result.approval_token,
               expiresAt: event.result.approval_expires_at,
+              ...(event.result.form ? {form: event.result.form} : {}),
             };
             delete call.result;
           }
@@ -102,7 +131,13 @@ export async function* streamResponse(body, existingToolCalls = []) {
           return;
         }
 
-        if (call) call.result = event.result;
+        if (call) {
+          call.result = normalizeResultNumbers(event.result);
+          if (event.executedArguments) {
+            call.args = event.executedArguments;
+            call.argsText = JSON.stringify(call.args);
+          }
+        }
         if (!isResume || !turn.isEmpty()) {
           yield snapshot();
         }

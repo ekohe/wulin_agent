@@ -1,3 +1,4 @@
+import {resolveStatus, withLocalRunning} from "../conversationStatus";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAui, useAuiState } from "@assistant-ui/react";
 import {
@@ -14,6 +15,7 @@ import {
   hasPendingApproval,
   hasPendingApprovalInApi,
   toAssistantUiMessages,
+  hasSavedResponse,
 } from "../messageMapper";
 import {IconButton} from "./IconButton";
 import {StatusMark} from "./StatusMark";
@@ -23,27 +25,6 @@ import {ConfirmDialog} from "./ConfirmDialog";
 
 const LIST_POLL_MS = 2000;
 const CONVERSATION_POLL_MS = 1500;
-
-function resolveStatus(serverStatus, {threadRunning, conversationId, selectedId}) {
-  const status = serverStatus || "idle";
-  if (
-    status === "idle" &&
-    threadRunning &&
-    selectedId &&
-    String(conversationId) === String(selectedId)
-  ) {
-    return "running";
-  }
-  return status;
-}
-
-function withLocalRunning(items, {threadRunning, selectedId}) {
-  if (!threadRunning || !selectedId) return items;
-
-  return items.map((item) =>
-    String(item.id) === String(selectedId) ? {...item, status: "running"} : item
-  );
-}
 
 export function ConversationHistory({
   open,
@@ -255,12 +236,12 @@ export function ConversationHistory({
         clearNotice(strings.historyOpenFailed);
 
         if (!threadRunningRef.current) {
-          const mapped = toAssistantUiMessages(data.messages);
           const skipReset =
-            threadPendingRef.current && !hasPendingApprovalInApi(data.messages);
+            (threadPendingRef.current && !hasPendingApprovalInApi(data.messages)) ||
+            hasSavedResponse(aui.thread().getState().messages, data.messages);
 
           if (!skipReset) {
-            aui.thread().reset(mapped);
+            aui.thread().reset(toAssistantUiMessages(data.messages));
           }
         }
 

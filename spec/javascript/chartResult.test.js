@@ -1,6 +1,15 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {CHART_SLOTS, pieSlices, pivotSeries} from "../../app/javascript/wulin_agent/chartResult";
+import {CHART_SLOTS, isChartResult, pieSlices, pivotSeries} from "../../app/javascript/wulin_agent/chartResult";
+
+test("malformed chart results fall back rather than entering the renderer", () => {
+  const valid = {display: "chart", type: "bar", data: [{label: "A", value: 1}]};
+  assert.equal(isChartResult(valid), true);
+  for (const value of [Infinity, NaN, "1", null]) assert.equal(isChartResult({...valid, data: [{label: "A", value}]}), false);
+  assert.equal(isChartResult({...valid, type: "unknown"}), false);
+  assert.equal(isChartResult({...valid, data: [null]}), false);
+  assert.equal(isChartResult({...valid, data: [{label: "A", value: 1, series: "__proto__"}]}), false);
+});
 
 test("pivots series into one row per label", () => {
   const {rows, series, hiddenSeries} = pivotSeries([
@@ -12,6 +21,14 @@ test("pivots series into one row per label", () => {
   assert.deepEqual(rows, [{label: "Q1", A: 1, B: 2}, {label: "Q2", A: 3}]);
   assert.deepEqual(series, ["A", "B"]);
   assert.equal(hiddenSeries, 0);
+});
+
+test("series with identical labels keep separate entity keys", () => {
+  const {rows} = pivotSeries([
+    {key: "a", label: "Atlas", value: 250, series: "quantity"},
+    {key: "b", label: "Atlas", value: 50, series: "quantity"},
+  ]);
+  assert.deepEqual(rows, [{label: "Atlas", quantity: 250}, {label: "Atlas", quantity: 50}]);
 });
 
 test("treats points without a series as the single series 'value'", () => {
@@ -44,4 +61,13 @@ test("leaves a pie that fits the palette whole", () => {
   const slices = pieSlices([{label: "x", value: "2"}, {label: "y", value: 5}], "Other");
 
   assert.deepEqual(slices, [{label: "y", value: 5}, {label: "x", value: 2}]);
+});
+
+test("donut requires a small, positive, finite partition without multiple series", () => {
+  const valid = {display: "chart", type: "donut", data: [{label: "A", value: 3}, {label: "Others", value: 2}]};
+  assert.equal(isChartResult(valid), true);
+  for (const data of [[], [{label: "A", value: 0}], [{label: "A", value: -1}],
+    [{label: "A", value: 1, series: "S"}], Array.from({length: 7}, (_, i) => ({label: String(i), value: 1}))]) {
+    assert.equal(isChartResult({...valid, data}), false);
+  }
 });

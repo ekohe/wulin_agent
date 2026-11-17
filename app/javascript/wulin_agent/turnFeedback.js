@@ -39,6 +39,12 @@ export function isInLatestTurn(messages, messageIndex) {
   return messageIndex > lastUserIndex;
 }
 
+export function isTurnInProgress(messages, message, thread, hostBusy = false) {
+  const active = (thread.isRunning && !thread.capabilities?.queue) || message.status?.type === "running";
+  const paused = ["incomplete", "requires-action"].includes(message.status?.type);
+  return isInLatestTurn(messages, messages.indexOf(message)) && (active || (hostBusy && !paused));
+}
+
 export function isLatestTurnComplete(messages, thread) {
   if (thread.isRunning && !thread.capabilities?.queue) return false;
 
@@ -46,15 +52,22 @@ export function isLatestTurnComplete(messages, thread) {
   return last?.status?.type !== "requires-action";
 }
 
-export function shouldShowTurnFeedback(messages, message, thread) {
+export function shouldShowTurnActions(messages, message, thread) {
   const messageIndex = messages.indexOf(message);
   if (messageIndex < 0 || message.role !== "assistant") return false;
   if (!isLastAssistantInTurn(messages, messageIndex)) return false;
-  if (!message.metadata?.custom?.messageId) return false;
+  if (["running", "requires-action"].includes(message.status?.type)) return false;
+  return !isInLatestTurn(messages, messageIndex) || isLatestTurnComplete(messages, thread);
+}
 
-  if (isInLatestTurn(messages, messageIndex) && !isLatestTurnComplete(messages, thread)) {
-    return false;
-  }
+export function shouldShowTurnFeedback(messages, message, thread) {
+  return shouldShowTurnActions(messages, message, thread) && Boolean(message.metadata?.custom?.messageId);
+}
 
-  return true;
+// The tool the running turn reached last, so the working line can say what the
+// assistant is on instead of only that it is busy.
+export function currentStep(messages) {
+  const last = messages.at(-1);
+  if (last?.role !== "assistant") return null;
+  return last.content.findLast((part) => part.type === "tool-call")?.toolName ?? null;
 }

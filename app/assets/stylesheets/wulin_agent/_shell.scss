@@ -1,0 +1,517 @@
+@use "theme";
+
+#wulin-agent-root,
+.wulin-agent-toggle-slot {
+  @include theme.tokens;
+}
+
+#wulin-agent-root :focus-visible {
+  outline: 2px solid var(--wulin-agent-main-strong);
+  outline-offset: 2px;
+}
+
+nav ul.right .wulin-agent-toggle-slot {
+  height: var(--wulin-agent-nav-height);
+}
+
+.wulin-agent-toggle {
+  display: block;
+  height: var(--wulin-agent-nav-height);
+  line-height: var(--wulin-agent-nav-height);
+  padding: 0 12px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--wulin-agent-on-main);
+  font-family: var(--wulin-agent-font);
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color 0.3s;
+}
+
+// The toggle sits on the host's colored nav, where the panel's ring would
+// vanish; it takes the nav's own ink, inset so the nav does not clip it.
+.wulin-agent-toggle:focus-visible {
+  outline: 2px solid var(--wulin-agent-on-main);
+  outline-offset: -4px;
+}
+
+.wulin-agent-toggle:hover {
+  background-color: rgba(0, 0, 0, 0.1);
+}
+
+.wulin-agent-toggle--open {
+  background-color: rgba(0, 0, 0, 0.15);
+}
+
+.wulin-agent-toggle .material-icons {
+  font-size: 20px;
+  line-height: inherit;
+  vertical-align: middle;
+  color: var(--wulin-agent-on-main);
+}
+
+.wulin-agent-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1003;
+  background: rgba(0, 0, 0, 0.2);
+  border: none;
+  cursor: pointer;
+}
+
+.wulin-agent-backdrop:focus {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.wulin-agent-drawer {
+  position: fixed;
+  top: var(--wulin-agent-nav-height);
+  right: 0;
+  bottom: 0;
+  width: 480px;
+  min-width: 420px;
+  max-width: 66.67vw;
+  transform: translateX(100%);
+  transition: transform 0.2s ease;
+  z-index: 1010;
+  background: var(--wulin-agent-bg);
+  border-left: 1px solid var(--wulin-agent-border);
+  display: flex;
+  flex-direction: column;
+  font-family: var(--wulin-agent-font);
+  color: var(--wulin-agent-text);
+}
+
+.wulin-agent-drawer__resize {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  margin-left: -2px;
+  cursor: col-resize;
+  z-index: 3;
+}
+
+.wulin-agent-drawer__resize:hover {
+  background: var(--wulin-agent-main-soft);
+}
+
+.wulin-agent-drawer--open {
+  transform: translateX(0);
+}
+
+.wulin-agent-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.wulin-agent-panel__header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  flex-shrink: 0;
+  padding: 8px 16px 12px;
+  border-bottom: 1px solid var(--wulin-agent-border);
+  background: var(--wulin-agent-bg);
+  position: relative;
+  z-index: 2;
+}
+
+.wulin-agent-panel__header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 24px;
+}
+
+.wulin-agent-panel__header .wulin-agent-approval-mode {
+  width: auto;
+  flex: 0 0 auto;
+  height: auto;
+  padding: 0.125rem 0.375rem;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.wulin-agent-panel__heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wulin-agent-panel__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: bold;
+  color: var(--wulin-agent-text);
+}
+
+.wulin-agent-panel__status {
+  font-size: 12px;
+  color: var(--wulin-agent-text);
+}
+
+.wulin-agent-panel__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 20px;
+}
+
+.wulin-agent-panel__model-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--wulin-agent-text-muted);
+}
+
+.wulin-agent-panel__model {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.125rem 0.375rem;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  line-height: 1.4;
+  color: var(--wulin-agent-text);
+  background: var(--wulin-agent-bg-subtle);
+  border: 1px solid var(--wulin-agent-border);
+  border-radius: var(--wulin-agent-radius);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wulin-agent-icon-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--wulin-agent-radius);
+  background: transparent;
+  color: var(--wulin-agent-text-muted);
+  cursor: pointer;
+}
+
+.wulin-agent-icon-button .material-icons {
+  font-size: 18px;
+}
+
+.wulin-agent-icon-button:hover:not(:disabled) {
+  background: var(--wulin-agent-row-odd);
+  color: var(--wulin-agent-text);
+}
+
+/* Materialize fills every focused button (button:focus); focus shows as the ring. */
+.wulin-agent-icon-button:focus:not(:hover) {
+  background: transparent;
+}
+
+.wulin-agent-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wulin-agent-icon-label-gap);
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--wulin-agent-text);
+}
+
+.wulin-agent-status .material-icons {
+  font-size: 14px;
+}
+
+.wulin-agent-status--running .material-icons {
+  color: var(--wulin-agent-info);
+}
+.wulin-agent-status--complete .material-icons {
+  color: var(--wulin-agent-success);
+}
+.wulin-agent-status--rejected .material-icons {
+  color: var(--wulin-agent-warning-strong);
+}
+.wulin-agent-status--expired .material-icons {
+  color: var(--wulin-agent-aborted-strong);
+}
+.wulin-agent-status--awaiting_approval .material-icons {
+  color: var(--wulin-agent-warning-strong);
+}
+.wulin-agent-status--failed .material-icons {
+  color: var(--wulin-agent-error-strong);
+}
+
+.wulin-agent-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.wulin-agent-history {
+  position: relative;
+  flex-shrink: 1;
+  display: flex;
+  flex-direction: column;
+  width: 200px;
+  min-width: 120px;
+  min-height: 0;
+  border-right: 1px solid var(--wulin-agent-border);
+  background: var(--wulin-agent-bg-subtle);
+  overflow: hidden;
+}
+
+.wulin-agent-history__resize {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  margin-right: -2px;
+  cursor: col-resize;
+  z-index: 1;
+}
+
+.wulin-agent-history__resize:hover {
+  background: var(--wulin-agent-main-soft);
+}
+
+.wulin-agent-history--collapsed {
+  width: 36px;
+  min-width: 36px;
+}
+
+.wulin-agent-history__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  padding: 0.25rem 4px;
+  border-bottom: 1px solid var(--wulin-agent-border);
+}
+
+.wulin-agent-history__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--wulin-agent-radius);
+  background: transparent;
+  color: var(--wulin-agent-text-muted);
+  cursor: pointer;
+}
+
+.wulin-agent-history__toggle:hover {
+  background: var(--wulin-agent-row-odd);
+  color: var(--wulin-agent-text);
+}
+.wulin-agent-history__toggle:focus {
+  background: transparent;
+}
+
+.wulin-agent-history__toggle .material-icons {
+  font-size: 18px;
+}
+
+.wulin-agent-history__title {
+  font-size: 12px;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--wulin-agent-text-muted);
+}
+
+.wulin-agent-history__new {
+  padding: 0.125rem 0.375rem;
+  border: none;
+  border-radius: var(--wulin-agent-radius);
+  background: transparent;
+  color: var(--wulin-agent-main-strong);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+
+.wulin-agent-history__new:hover {
+  background: var(--wulin-agent-main-soft);
+}
+
+.wulin-agent-history__new:focus:not(:hover) {
+  background: transparent;
+}
+
+.wulin-agent-history__new:focus-visible {
+  outline-offset: -2px;
+}
+
+.wulin-agent-history__list {
+  list-style: none;
+  margin: 0;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.25rem 0;
+}
+
+.wulin-agent-history__row {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 0;
+}
+
+.wulin-agent-history__row:hover:not(.wulin-agent-history__row--active) {
+  background: var(--wulin-agent-row-odd);
+}
+
+.wulin-agent-history__row--active {
+  background: var(--wulin-agent-main-soft);
+}
+
+.wulin-agent-history__row--active .wulin-agent-history__item {
+  color: var(--wulin-agent-main-strong);
+  font-weight: 500;
+}
+
+.wulin-agent-history__item-actions {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.wulin-agent-history__row:hover .wulin-agent-history__item-actions,
+.wulin-agent-history__row:focus-within .wulin-agent-history__item-actions {
+  pointer-events: auto;
+}
+
+.wulin-agent-history__item-delete {
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wulin-agent-history__row:hover .wulin-agent-history__item-delete,
+.wulin-agent-history__row:focus-within .wulin-agent-history__item-delete {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.wulin-agent-history__row--active .wulin-agent-history__item-delete {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wulin-agent-history__row--active:hover .wulin-agent-history__item-delete,
+.wulin-agent-history__row--active:focus-within
+  .wulin-agent-history__item-delete {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.wulin-agent-history__item-delete:hover {
+  background: var(--wulin-agent-row-odd);
+  color: var(--wulin-agent-text);
+}
+
+.wulin-agent-history__row--active .wulin-agent-history__item-delete:hover {
+  background: transparent;
+  color: var(--wulin-agent-main-strong);
+}
+
+.wulin-agent-history__item-delete:focus-visible {
+  outline-offset: -2px;
+}
+
+.wulin-agent-history__item-delete .material-icons {
+  font-size: 16px;
+}
+
+.wulin-agent-history__item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.25rem 6px;
+  border: none;
+  border-radius: var(--wulin-agent-radius);
+  background: transparent;
+  color: var(--wulin-agent-text);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wulin-agent-history__row:hover .wulin-agent-history__item,
+.wulin-agent-history__row:focus-within .wulin-agent-history__item {
+  padding-right: 28px;
+}
+
+.wulin-agent-history__item-text {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wulin-agent-history__item:focus {
+  background: transparent;
+}
+
+.wulin-agent-history__item:focus-visible {
+  outline-offset: -2px;
+}
+
+// A touch screen has no hover to reveal the delete button, and tapping a
+// button does not focus it on every platform; show it on every row there.
+@media (hover: none) {
+  .wulin-agent-history__item-actions {
+    pointer-events: auto;
+  }
+
+  .wulin-agent-history__item-delete,
+  .wulin-agent-history__row--active .wulin-agent-history__item-delete {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .wulin-agent-history__item {
+    padding-right: 28px;
+  }
+}
+
+.wulin-agent-history__status {
+  margin: 0;
+  padding: 0.375rem 12px;
+  font-size: 12px;
+  color: var(--wulin-agent-text-muted);
+}

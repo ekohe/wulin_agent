@@ -25,7 +25,8 @@ export function isDestructiveToolName(name) {
 
 export function parseApprovalDraft(text) {
   try {
-    return {ok: true, value: JSON.parse(text)};
+    const value = JSON.parse(text);
+    return {ok: Boolean(value && typeof value === "object" && !Array.isArray(value)), value};
   } catch {
     return {ok: false, value: null};
   }

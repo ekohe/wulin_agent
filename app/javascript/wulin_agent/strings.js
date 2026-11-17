@@ -1,6 +1,20 @@
-// Every word the chat panel shows. The MCP token dialog keeps its own
-// copy, which is formatted prose rather than labels.
+import {strings as responseStrings} from "../../../packages/response-ui/src/strings.js";
+
+// Host chat labels extend the shared presentation vocabulary.
 export const strings = {
+  ...responseStrings,
+  assistantNotes: "Assistant notes",
+  executionDetails: "Execution details",
+  copyResult: "Copy result",
+  copySavedDraft: "Copy saved draft",
+  approvalNeedsCorrection:
+    "Some proposed values are invalid. Edit the request before approving.",
+  executionSummary(count) {
+    return `Execution details · ${count} ${count === 1 ? "step" : "steps"}`;
+  },
+  toolResult: "Result",
+  operationResult: "Operation result",
+  operationFailed: "The operation could not be completed.",
   panelTitle: "Wulin Agent",
   modelLabel: "Model",
   approvalModeLabel: "Approval mode",
@@ -37,9 +51,24 @@ export const strings = {
   userRole: "User",
   agentRole: "Agent",
   working: "Working…",
+  workingOn(step) {
+    return `${this.working} ${step}`;
+  },
   latest: "Latest",
+  scrollData: "Scroll to inspect more data",
+  scrollHorizontalData: "Scroll horizontally to inspect long lines",
+  fullData: "Full content shown",
+  expandData: "Expand",
+  collapseData: "Collapse",
+  traceItems: (count) => `${count} items`,
+  reviewRequest: "Review request",
+  reviewRequired: "Awaiting confirmation",
+  approvalReviewHint: "Review the proposed values. Nothing changes until you confirm.",
+  approvalActions: {create_record: "Create record", update_record: "Apply changes", destroy_record: "Delete record"},
+  decline: "Decline",
   copy: "Copy",
   copied: "Copied",
+  copying: "Copying…",
   copyFailed: "Could not copy. Select the text and copy it yourself.",
   goodResponse: "Good response",
   badResponse: "Bad response",
@@ -54,18 +83,20 @@ export const strings = {
   attachmentUnavailable: "No longer available: the assistant can't read this file now. Attach it again to use it.",
 
   parameters: "Parameters",
+  approvalTitles: {create_record: "Create record", update_record: "Update record", destroy_record: "Delete record"},
   requiresApproval: "requires your approval",
   edit: "Edit",
   approve: "Approve",
   reject: "Reject",
   saveAndApprove: "Save & Approve",
   cancel: "Cancel",
-  approvalJsonInvalid: "That is not valid JSON. Fix it before approving.",
+  approvalJsonInvalid: "Enter a JSON object before approving.",
   approvalExpiresIn(seconds) {
     const minutes = Math.floor(seconds / 60);
     return `Expires in ${minutes}:${String(seconds % 60).padStart(2, "0")}`;
   },
-  approvalExpired: "This request expired, so nothing was changed. Ask again to run it.",
+  approvalExpired:
+    "This request expired, so nothing was changed. Ask again to run it.",
   dismiss: "Dismiss",
   status: {
     running: "Running",
@@ -75,19 +106,8 @@ export const strings = {
     failed: "Failed",
   },
 
-  chartEmpty: "No data to chart.",
-  chartData: "Data",
-  chartLabel: "Label",
-  chartValue: "Value",
-  chartOther: "Other",
-  chartSeriesHidden(count) {
-    return `${count} more ${count === 1 ? "series is" : "series are"} in the data table but not drawn.`;
+  draftRequestFailed(status) {
+    return `Unable to load or update draft (HTTP ${status}).`;
   },
-  gridSummary(total) {
-    return `${total} ${total === 1 ? "result" : "results"}`;
-  },
-  gridWindow(from, to) {
-    return `showing ${from}–${to}`;
-  },
-  gridEmpty: "No rows.",
+  analysisScope: "Scope and source",
 };

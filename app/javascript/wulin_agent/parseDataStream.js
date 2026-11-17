@@ -42,6 +42,9 @@ export async function* parseDataStream(readableStream) {
           case "8":
             yield {type: "message_saved", messageId: JSON.parse(payload).messageId};
             break;
+          case "u":
+            yield {type: "openui_preview", ...JSON.parse(payload)};
+            break;
           case "3":
             yield {type: "error", message: JSON.parse(payload)};
             break;

@@ -1,0 +1,90 @@
+#wulin-agent-root {
+  font-family: var(--wulin-agent-font);
+  font-optical-sizing: auto;
+  font-feature-settings: "cv11", "ss01";
+  text-rendering: optimizeLegibility;
+  // The scoped primitives need these defaults because Preflight is omitted.
+  :is(.wulin-ui-button, [class*="wui:"]) {
+    box-sizing: border-box;
+    border-style: solid;
+    border-width: 0;
+    border-color: var(--wulin-agent-border);
+    font-family: inherit;
+  }
+  :is(button[class*="wui:"], [role="option"]) {
+    text-transform: none;
+    letter-spacing: normal;
+    line-height: 1.4;
+  }
+  button[class*="wui:"] {
+    cursor: pointer;
+    border-width: 0;
+  }
+  [role="combobox"] { border-width: 1px; }
+  [role="listbox"] {
+    font-size: 14px;
+    line-height: 1.5;
+    [role="option"] { min-height: 36px; }
+  }
+  [role="dialog"][class*="wui:"] {
+    width: min(480px, calc(100vw - 32px));
+    border-radius: 16px;
+    h2 { margin: 0; }
+    p { margin: 0; line-height: 1.6; }
+    button { background-color: transparent; }
+  }
+  .wulin-agent-form__field label { font-size: var(--wulin-agent-type-small); }
+  :is(.wulin-agent-button, .wulin-ui-button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--wulin-agent-icon-label-gap);
+  }
+  :is(.wulin-agent-button, .wulin-ui-button) > svg {
+    width: var(--wulin-agent-action-icon-size);
+    height: var(--wulin-agent-action-icon-size);
+    flex-shrink: 0;
+  }
+  .wulin-ui-button { flex-shrink: 0; background: transparent; color: var(--wulin-agent-text); }
+  .wulin-ui-tabs > [role="tablist"] {
+    width: fit-content;
+    max-width: 100%;
+    gap: 4px;
+    border: 0;
+    margin-bottom: 16px;
+  }
+  .wulin-ui-tabs > [role="tablist"] > [role="tab"] {
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+  }
+  // Hidden force-mounted panels preserve unsaved form state on tab changes.
+  [role="tabpanel"][hidden] { display: none !important; }
+}
+.wulin-agent-ui-preview {
+  padding: 32px;
+  max-width: 1600px;
+  margin: 0 auto;
+  color: var(--wulin-agent-text);
+  font-size: 15px;
+  line-height: 1.6;
+  h1 { font-size: 28px; font-weight: 650; line-height: 1.25; margin: 0 0 12px; letter-spacing: -0.035em; }
+  > header { margin-bottom: 28px; }
+  > header p { margin: 0 0 16px; color: var(--wulin-agent-text-muted); }
+  .wulin-agent-ui-preview__toolbar { display: flex; gap: 12px; flex-wrap: wrap; }
+  .wulin-agent-ui-preview__panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 28px; }
+  .wulin-agent-ui-preview__pane { min-width: 0; container-type: inline-size; }
+  .wulin-agent-ui-preview__pane > h2 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  .wulin-agent-ui-preview__pane > p { margin: 0 0 20px; color: var(--wulin-agent-text-muted); font-size: 13px; }
+  .wulin-agent-operation-receipt { margin-top: 24px; }
+}
+@media (max-width: 600px) {
+  .wulin-agent-ui-preview { padding: 20px 12px; }
+}
+
+// An open Select or Dialog locks page scroll by making body a positioned box.
+// A host shell laid out against the viewport would then collapse to the body's
+// own height and blank the page behind the overlay.
+html body[data-scroll-locked] {
+  position: static !important;
+}

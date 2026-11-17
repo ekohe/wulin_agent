@@ -1,14 +1,20 @@
 import {useState} from "react";
+import {DraftStateScope} from "../../../../packages/response-ui/src/components/DraftStateScope.jsx";
 import {
   ComposerPrimitive,
   MessagePrimitive,
   ThreadPrimitive,
   useAuiState,
 } from "@assistant-ui/react";
-import {sendFeedback} from "../api";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import {sendFeedback, getConversationId} from "../api";
+import {RichText} from "./RichText";
 import {ToolCall} from "./ToolCall";
+import {
+  OpenUIMessageProvider,
+  PresentationFailureProvider,
+  usePresentation,
+} from "../openui/OpenUIContext";
+import {ConversationDetails} from "./ConversationDetails";
 import {CopyButton} from "./CopyButton";
 import {IconButton} from "./IconButton";
 import {ArchiveUploadButton} from "./ArchiveUploadButton";
@@ -18,10 +24,15 @@ import {PendingArchiveChip} from "./PendingArchiveChip";
 import {lookupSentArchive} from "../sentMessageArchives";
 import {useThreadBusy} from "../useThreadBusy";
 import {strings} from "../strings";
+import {currentStep, isLastAssistantInTurn} from "../turnFeedback";
+import {toolLabel} from "../toolOutcome";
 import {useThreadRunning} from "../useThreadRunning";
-import {useShowTurnFeedback, useShowTurnRole, useTurnCopyText} from "../useShowTurnFeedback";
+import {
+  useShowTurnFeedback,
+  useShowTurnRole,
+  useTurnExport,
+} from "../useShowTurnFeedback";
 import {LoadingSpinner} from "./LoadingSpinner";
-
 
 function MessageFeedback() {
   const show = useShowTurnFeedback();
@@ -65,21 +76,26 @@ function MessageFeedback() {
         onClick={() => send("down")}
       />
       {feedbackError && (
-        <p className="wulin-agent-feedback__error" role="alert">{feedbackError}</p>
+        <p className="wulin-agent-feedback__error" role="alert">
+          {feedbackError}
+        </p>
       )}
     </div>
   );
 }
 
 function UserMessage() {
-  const archiveFromMeta = useAuiState((state) => state.message.metadata?.custom?.archive);
+  const archiveFromMeta = useAuiState(
+    (state) => state.message.metadata?.custom?.archive,
+  );
   const text = useAuiState((state) =>
     state.message.content
       .filter((part) => part.type === "text")
       .map((part) => part.text)
-      .join("")
+      .join(""),
   );
-  const archive = archiveFromMeta || lookupSentArchive(text, archiveFromMeta?.archive_id);
+  const archive =
+    archiveFromMeta || lookupSentArchive(text, archiveFromMeta?.archive_id);
 
   return (
     <MessagePrimitive.Root className="wulin-agent-message wulin-agent-message--user">
@@ -93,45 +109,59 @@ function UserMessage() {
 }
 
 function AssistantText({text}) {
-  return (
-    <div className="wulin-agent-markdown">
-      <Markdown remarkPlugins={[remarkGfm]}>{text}</Markdown>
-    </div>
-  );
+  const {sources = []} = usePresentation();
+  if (sources.length) return null;
+  return <RichText text={text} />;
+}
+
+function AssistantPartText({text}) {
+  return text.startsWith("Error :") ? <p className="wulin-agent-error">{text}</p> : <AssistantText text={text} />;
+}
+const assistantParts = {Text: AssistantPartText, tools: {Fallback: ToolCall}};
+
+function RestoredSources() {
+  const {plan} = usePresentation();
+  const last = useAuiState(s => isLastAssistantInTurn(s.thread.messages, s.thread.messages.indexOf(s.message)));
+  if (!last) return null;
+  return plan.restored.map(entry => <ToolCall key={entry.id} toolCallId={entry.id} result={entry.result} />);
 }
 
 function AssistantMessage() {
   const showRole = useShowTurnRole();
-  const copyText = useTurnCopyText();
+  const exportResult = useTurnExport();
 
   return (
     <MessagePrimitive.Root className="wulin-agent-message wulin-agent-message--assistant">
-      {showRole && <div className="wulin-agent-message__role">{strings.agentRole}</div>}
-      <MessagePrimitive.Parts
-        components={{
-          Text: ({text}) =>
-            text.startsWith("Error :") ? (
-              <p className="wulin-agent-error">{text}</p>
-            ) : (
-              <AssistantText text={text} />
-            ),
-          tools: { Fallback: ToolCall },
-        }}
-      />
-      {copyText && <CopyButton text={copyText} />}
-      <MessageFeedback />
+      {showRole && (
+        <div className="wulin-agent-message__role">{strings.agentRole}</div>
+      )}
+      <OpenUIMessageProvider>
+        <MessagePrimitive.Parts components={assistantParts} />
+        <RestoredSources />
+        {exportResult && <div className="wulin-agent-response-actions">
+          <CopyButton getText={exportResult.copy} label={exportResult.label} />
+          <MessageFeedback />
+        </div>}
+        <ConversationDetails />
+      </OpenUIMessageProvider>
     </MessagePrimitive.Root>
   );
 }
 
 function ThreadWorkingIndicator({conversationStatus}) {
   const threadRunning = useThreadRunning();
+  const step = useAuiState((s) => currentStep(s.thread.messages));
   if (conversationStatus !== "running" && !threadRunning) return null;
+  const label = step ? strings.workingOn(toolLabel(step)) : strings.working;
 
   return (
-    <div className="wulin-agent-thread__working" role="status" aria-live="polite">
+    <div
+      className="wulin-agent-thread__working"
+      role="status"
+      aria-live="polite"
+    >
       <LoadingSpinner />
-      <span>{strings.working}</span>
+      <span>{label}</span>
     </div>
   );
 }
@@ -160,17 +190,20 @@ function ThreadComposer({conversationRunning}) {
   );
 }
 
-export function Thread({conversationStatus = "idle"}) {
+export function Thread({conversationStatus = "idle", openuiEnabled = false}) {
+  const draftScope = useAuiState(s => getConversationId() ?? s.thread.messages[0]?.id);
   return (
     <ThreadPrimitive.Root className="wulin-agent-thread">
       <ThreadPrimitive.Viewport className="wulin-agent-thread__viewport">
-      <ThreadPrimitive.Empty>
-        <div className="wulin-agent-thread__empty">{strings.emptyThread}</div>
-      </ThreadPrimitive.Empty>
+        <ThreadPrimitive.Empty>
+          <div className="wulin-agent-thread__empty">{strings.emptyThread}</div>
+        </ThreadPrimitive.Empty>
 
-        <ThreadPrimitive.Messages
-          components={{UserMessage, AssistantMessage}}
-        />
+        <DraftStateScope scope={draftScope}><PresentationFailureProvider key={draftScope} enabled={openuiEnabled} busy={conversationStatus === "running"}>
+          <ThreadPrimitive.Messages
+            components={{UserMessage, AssistantMessage}}
+          />
+        </PresentationFailureProvider></DraftStateScope>
         <ThreadWorkingIndicator conversationStatus={conversationStatus} />
       </ThreadPrimitive.Viewport>
 

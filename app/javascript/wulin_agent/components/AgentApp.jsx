@@ -53,6 +53,7 @@ export function AgentApp({fullPage = false}) {
   const [open, setOpen] = useState(false);
   const [toggleSlot, setToggleSlot] = useState(null);
   const [model, setModel] = useState(null);
+  const [openuiEnabled, setOpenuiEnabled] = useState(true);
   const [toolbarEnabled, setToolbarEnabled] = useState(false);
   const [historyVersion, setHistoryVersion] = useState(0);
   // null follows the panel width; a toggle pins history open or closed.
@@ -177,6 +178,7 @@ export function AgentApp({fullPage = false}) {
     fetchAgentConfig()
       .then((data) => {
         setModel(data.model);
+        setOpenuiEnabled(data.openui_enabled === true);
         setToolbarEnabled(data.toolbar_enabled !== false);
       })
       .catch((err) => {
@@ -346,7 +348,7 @@ export function AgentApp({fullPage = false}) {
               onApprovalModeChange={handleConversationApprovalMode}
               onStatusChange={setConversationStatus}
             />
-            <Thread conversationStatus={conversationStatus} />
+            <Thread conversationStatus={conversationStatus} openuiEnabled={openuiEnabled} />
           </div>
         </div>
       </aside>
