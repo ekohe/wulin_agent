@@ -22,7 +22,7 @@ PATH
   specs:
     wulin_agent (0.1.0)
       mcp (~> 1.7)
-      rails
+      rails (>= 8.1)
       ruby_llm (~> 2.1)
       rubyzip
       wulin_master

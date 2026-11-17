@@ -20,6 +20,7 @@ cp -R ../../app ../../package.json ../../jsconfig.json vendor/gems/wulin_agent/
 
 npm ci --no-audit --no-fund
 npm run copy-icons
+node script/copy_conversation_font.js
 bin/rails wulin_master:generate_theme_color_css
 npm run build
 bin/rails dartsass:build

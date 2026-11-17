@@ -15,6 +15,6 @@ fi
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 
-"$esbuild" spec/javascript/*.test.js --bundle --platform=node --format=esm \
-  --outdir="$out" --out-extension:.js=.mjs --external:node:* --log-level=warning
-node --test "$out"/*.test.mjs
+NODE_PATH="$PWD/spec/dummy/node_modules${NODE_PATH:+:$NODE_PATH}" "$esbuild" spec/javascript/*.test.js --bundle --platform=node --format=cjs \
+  --outdir="$out" --out-extension:.js=.cjs --external:node:* --log-level=warning
+node --test "$out"/*.test.cjs

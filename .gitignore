@@ -23,3 +23,15 @@ spec/dummy/vendor/gems/
 spec/dummy/app/assets/builds/
 spec/dummy/app/assets/fonts/
 spec/dummy/app/assets/stylesheets/_theme.generated.scss
+spec/dummy/app/assets/stylesheets/_conversation_font.scss
+
+/packages/response-ui/dist/
+/experiments/a2ui/node_modules/
+/experiments/a2ui/vendor/
+/experiments/a2ui/public/
+/experiments/a2ui/artifacts/
+/templates/chat-starter/node_modules/
+/templates/chat-starter/vendor/
+/templates/chat-starter/public/
+/templates/chat-starter/artifacts/
+/templates/chat-starter/**/__pycache__/

@@ -1,0 +1,31 @@
+/* Deliberately omit Preflight: the host owns global resets. */
+@import "tailwindcss/theme.css" prefix(wui);
+@import "tailwindcss/utilities.css" prefix(wui) important source(none);
+@source "../app/javascript/wulin_agent/ui";
+@theme inline {
+  --spacing: 4px;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --color-background: var(--wulin-agent-bg);
+  --color-foreground: var(--wulin-agent-text);
+  --color-card: var(--wulin-agent-bg);
+  --color-card-foreground: var(--wulin-agent-text);
+  --color-popover: var(--wulin-agent-bg);
+  --color-popover-foreground: var(--wulin-agent-text);
+  --color-primary: var(--wulin-agent-main-strong);
+  --color-primary-hover: var(--wulin-agent-main-hover);
+  --color-destructive-hover: var(--wulin-agent-error-hover);
+  --color-primary-foreground: var(--wulin-agent-on-main);
+  --color-secondary: var(--wulin-agent-bg-subtle);
+  --color-secondary-foreground: var(--wulin-agent-text);
+  --color-muted: var(--wulin-agent-bg-subtle);
+  --color-muted-foreground: var(--wulin-agent-text-muted);
+  --color-accent: var(--wulin-agent-main-soft);
+  --color-accent-foreground: var(--wulin-agent-main-strong);
+  --color-destructive: var(--wulin-agent-error-strong);
+  --color-destructive-foreground: var(--wulin-agent-on-main);
+  --color-input: var(--wulin-agent-border);
+  --color-ring: var(--wulin-agent-main-strong);
+}
