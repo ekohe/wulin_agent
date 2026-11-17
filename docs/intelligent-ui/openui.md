@@ -23,10 +23,20 @@ The server resolves only captured sources and attaches snapshots to the result.
 
 ## Contract
 
-`packages/response-ui/src/openui/contract.js` is the vocabulary source of truth.
-It declares each component and each source kind once; the model prompt, JSON
-schema, server validator, layout policy and renderer vocabulary derive from those
-declarations. The generated manifest supplies Ruby's library identity, SDK version
+The vocabulary is declared once, in `packages/response-ui/src/openui`:
+
+| Path | Who edits it | Holds |
+| --- | --- | --- |
+| `containers/<Name>/` | You | One layout container: `contract.js` and `render.jsx` |
+| `components/<Name>/` | You | One content component: `contract.js` and optional `render.jsx` |
+| `sources.js` | You | The source kinds: host results a component may read |
+| `schema.js`, `kit.jsx` | No one | The only imports a folder may use; stable for components |
+| `generated/` | `bin/test-js` | Indexes of the folders; never edited by hand |
+| `internal/` | Library maintainers | Registry, slots, tiers, layout, validation and host binding |
+| `index.js`, `contract-entry.js` | No one | The entries hosts import (the latter without React) |
+
+The model prompt, JSON schema, server validator, layout policy and renderer
+vocabulary derive from those declarations. The generated manifest supplies Ruby's library identity, SDK version
 and the result displays that may become sources. The stable library identifier is
 `wulin-ui`; the OpenUI result's `version: 1` identifies its contract. The SDK
 version is tracked separately as `runtime_version`.
@@ -36,22 +46,50 @@ allowed. An explicit chart request must retain a view that shows the chart.
 
 ### Adding a component
 
-1. Add one entry to `components` in `contract.js`: name, description, `props`
-   and the `slot` it may be placed in. A component that reads a host result names
-   its `source` kind; `primary`, `shows`, `owns`, `order`, `note` and `check`
-   declare its validation and layout behavior.
-2. Register its renderer in `createResponseLibrary` (shared) or in the host's
-   overrides. A declared component without a renderer fails at startup.
-3. Run `bin/test-js`. It regenerates the prompt, schema and validator from the
-   contract, then fails if a declared component has no renderer. Commit the
-   regenerated files with the contract; CI rejects a stale copy.
+Every component the model can use is one folder, named after it:
+`containers/<Name>` for a layout container that holds other components,
+`components/<Name>` for content. Both live in `packages/response-ui/src/openui`
+and follow the same rules. Adding or changing one touches only its folder.
+`bin/test-js` rejects a folder that imports anything but `../../schema.js` (from
+a contract), `../../kit.jsx` or a package (from a renderer), or files in the
+folder itself.
+
+1. Create `contract.js` in the folder. Its default export tells the model how to
+   use the component:
+   - `slot` (usually `"content"`), `description` and `props` (a function
+     returning a zod object; import `z`, `sourceRef` and `fromSource` from
+     `../../schema.js`). The description is the model's only usage guidance:
+     say when to use it and which sibling component to prefer instead.
+   - A container's `props` receives `slot` and names the slots its children
+     accept, such as `props: (slot) => z.object({children:
+     z.array(slot("content"))})`; its render.jsx draws them inside `Panel` from
+     the kit. Exactly one container is the `root`.
+   - For a component that reads a host result: `source` (a source kind),
+     `primary` when it makes that source visible, `shows` (what it displays,
+     matched against the source kind's needs), `owns` when it already includes
+     the source's summary, scope and rows, and `check(props, source)` for a
+     property rule.
+   - `order`, its tier among siblings: `alert`, `data` (default), `prose` or
+     `actions`. `note(props)` returns assistant-authored text it carries.
+   - `host: true` when each host must supply the interaction.
+2. Add `render.jsx` in the folder with the default renderer, importing from
+   `../../kit.jsx`. A `host` component may omit it, so each host's
+   `createResponseLibrary` override renders it. A `host` component's
+   `render.jsx` receives that override as `Host`.
+3. Run `bin/test-js`. It regenerates `generated/`, the prompt, schema and
+   validator, then fails if a component has no renderer. Commit them with the
+   folder; CI rejects a stale copy.
+
+A host restyles a component by overriding it by name in `createResponseLibrary`;
+the override receives `{props, renderNode}` and the contract stays shared.
 
 ### Adding a source kind
 
-Add one entry to `sourceKinds` (the result `display`, its validator and what a
-composition must show), return that `display` from a host tool, and add its
-standalone view to `components/resultViews.jsx`. No Ruby change is needed: the
-runner reads the accepted displays from the generated manifest.
+Add one entry to `sourceKinds` in `sources.js` (the result `display`, its
+validator and what a composition must show), return that `display` from a host tool, and add its
+standalone view to `app/javascript/wulin_agent/components/resultViews.jsx`. No
+Ruby change is needed: the runner reads the accepted displays from the generated
+manifest.
 
 Analysis already supplies trusted facts, scope and accessible details. Avoid
 repeating those in Text, Scope or a separate total-only panel. Use Tabs when the

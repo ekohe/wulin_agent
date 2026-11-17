@@ -1,5 +1,5 @@
 import {normalizeResultNumbers} from "../../../../packages/response-ui/src/analysisNumbers.js";
-import {LIBRARY_ID} from "../../../../packages/response-ui/src/openui/contract.js";
+import {LIBRARY_ID} from "../../../../packages/response-ui/src/openui/contract-entry.js";
 import {parseDataStream} from "../parseDataStream";
 import {createTurnParts, findApprovedCall} from "../turnParts";
 

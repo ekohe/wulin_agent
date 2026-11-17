@@ -8,26 +8,17 @@
     "Card": {
       "$ref": "#/$defs/Card"
     },
-    "Tabs": {
-      "$ref": "#/$defs/Tabs"
-    },
     "Tab": {
       "$ref": "#/$defs/Tab"
     },
-    "Text": {
-      "$ref": "#/$defs/Text"
+    "Tabs": {
+      "$ref": "#/$defs/Tabs"
     },
     "Analysis": {
       "$ref": "#/$defs/Analysis"
     },
     "DataTable": {
       "$ref": "#/$defs/DataTable"
-    },
-    "Metric": {
-      "$ref": "#/$defs/Metric"
-    },
-    "Scope": {
-      "$ref": "#/$defs/Scope"
     },
     "DraftEditor": {
       "$ref": "#/$defs/DraftEditor"
@@ -38,28 +29,37 @@
     "FollowUp": {
       "$ref": "#/$defs/FollowUp"
     },
-    "Summary": {
-      "$ref": "#/$defs/Summary"
+    "Metric": {
+      "$ref": "#/$defs/Metric"
     },
     "Notice": {
       "$ref": "#/$defs/Notice"
+    },
+    "Scope": {
+      "$ref": "#/$defs/Scope"
+    },
+    "Summary": {
+      "$ref": "#/$defs/Summary"
+    },
+    "Text": {
+      "$ref": "#/$defs/Text"
     }
   },
   "required": [
     "Stack",
     "Card",
-    "Tabs",
     "Tab",
-    "Text",
+    "Tabs",
     "Analysis",
     "DataTable",
-    "Metric",
-    "Scope",
     "DraftEditor",
     "DraftHelp",
     "FollowUp",
+    "Metric",
+    "Notice",
+    "Scope",
     "Summary",
-    "Notice"
+    "Text"
   ],
   "additionalProperties": false,
   "$defs": {
@@ -75,19 +75,10 @@
               {
                 "anyOf": [
                   {
-                    "$ref": "#/$defs/Text"
-                  },
-                  {
                     "$ref": "#/$defs/Analysis"
                   },
                   {
                     "$ref": "#/$defs/DataTable"
-                  },
-                  {
-                    "$ref": "#/$defs/Metric"
-                  },
-                  {
-                    "$ref": "#/$defs/Scope"
                   },
                   {
                     "$ref": "#/$defs/DraftEditor"
@@ -99,10 +90,19 @@
                     "$ref": "#/$defs/FollowUp"
                   },
                   {
-                    "$ref": "#/$defs/Summary"
+                    "$ref": "#/$defs/Metric"
                   },
                   {
                     "$ref": "#/$defs/Notice"
+                  },
+                  {
+                    "$ref": "#/$defs/Scope"
+                  },
+                  {
+                    "$ref": "#/$defs/Summary"
+                  },
+                  {
+                    "$ref": "#/$defs/Text"
                   }
                 ]
               },
@@ -121,20 +121,6 @@
       ],
       "additionalProperties": false,
       "description": "Root response layout; reference separately defined children for progressive rendering."
-    },
-    "Text": {
-      "type": "object",
-      "properties": {
-        "text": {
-          "type": "string",
-          "maxLength": 2000
-        }
-      },
-      "required": [
-        "text"
-      ],
-      "additionalProperties": false,
-      "description": "Short explanatory text. Never restate editable values or recompute business totals."
     },
     "Analysis": {
       "type": "object",
@@ -165,45 +151,6 @@
       ],
       "additionalProperties": false,
       "description": "Visible detail table for an analysis ui_ref, preserving IDs and selected rows."
-    },
-    "Metric": {
-      "type": "object",
-      "properties": {
-        "source": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        },
-        "metric": {
-          "type": "string",
-          "enum": [
-            "total",
-            "selected_total",
-            "group_count"
-          ]
-        }
-      },
-      "required": [
-        "source",
-        "metric"
-      ],
-      "additionalProperties": false,
-      "description": "Read an authoritative metric from an analysis ui_ref. No model-authored numbers."
-    },
-    "Scope": {
-      "type": "object",
-      "properties": {
-        "source": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        }
-      },
-      "required": [
-        "source"
-      ],
-      "additionalProperties": false,
-      "description": "Show the actual filters and coverage of an analysis ui_ref."
     },
     "DraftEditor": {
       "type": "object",
@@ -256,20 +203,29 @@
       "additionalProperties": false,
       "description": "A user-clicked follow-up question; starts a new conversation turn and does not directly execute business operations."
     },
-    "Summary": {
+    "Metric": {
       "type": "object",
       "properties": {
         "source": {
           "type": "string",
           "minLength": 1,
           "maxLength": 200
+        },
+        "metric": {
+          "type": "string",
+          "enum": [
+            "total",
+            "selected_total",
+            "group_count"
+          ]
         }
       },
       "required": [
-        "source"
+        "source",
+        "metric"
       ],
       "additionalProperties": false,
-      "description": "Trusted analytical conclusions calculated from the actual source, including ranking leaders and eligible selected share. Analysis already includes these facts before its chart; use standalone Summary with a table or other layout, not as a duplicate after Analysis."
+      "description": "Read an authoritative metric from an analysis ui_ref. No model-authored numbers."
     },
     "Notice": {
       "type": "object",
@@ -294,6 +250,50 @@
       "additionalProperties": false,
       "description": "A short assistant explanation or warning. Clearly marked as assistant-authored; never use for draft status, editable values or write actions."
     },
+    "Scope": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "additionalProperties": false,
+      "description": "Show the actual filters and coverage of an analysis ui_ref."
+    },
+    "Summary": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "additionalProperties": false,
+      "description": "Trusted analytical conclusions calculated from the actual source, including ranking leaders and eligible selected share. Analysis already includes these facts before its chart; use standalone Summary with a table or other layout, not as a duplicate after Analysis."
+    },
+    "Text": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false,
+      "description": "Short explanatory text. Never restate editable values or recompute business totals."
+    },
     "Card": {
       "type": "object",
       "properties": {
@@ -307,19 +307,10 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/$defs/Text"
-              },
-              {
                 "$ref": "#/$defs/Analysis"
               },
               {
                 "$ref": "#/$defs/DataTable"
-              },
-              {
-                "$ref": "#/$defs/Metric"
-              },
-              {
-                "$ref": "#/$defs/Scope"
               },
               {
                 "$ref": "#/$defs/DraftEditor"
@@ -331,10 +322,19 @@
                 "$ref": "#/$defs/FollowUp"
               },
               {
-                "$ref": "#/$defs/Summary"
+                "$ref": "#/$defs/Metric"
               },
               {
                 "$ref": "#/$defs/Notice"
+              },
+              {
+                "$ref": "#/$defs/Scope"
+              },
+              {
+                "$ref": "#/$defs/Summary"
+              },
+              {
+                "$ref": "#/$defs/Text"
               }
             ]
           }
@@ -380,19 +380,10 @@
               {
                 "anyOf": [
                   {
-                    "$ref": "#/$defs/Text"
-                  },
-                  {
                     "$ref": "#/$defs/Analysis"
                   },
                   {
                     "$ref": "#/$defs/DataTable"
-                  },
-                  {
-                    "$ref": "#/$defs/Metric"
-                  },
-                  {
-                    "$ref": "#/$defs/Scope"
                   },
                   {
                     "$ref": "#/$defs/DraftEditor"
@@ -404,10 +395,19 @@
                     "$ref": "#/$defs/FollowUp"
                   },
                   {
-                    "$ref": "#/$defs/Summary"
+                    "$ref": "#/$defs/Metric"
                   },
                   {
                     "$ref": "#/$defs/Notice"
+                  },
+                  {
+                    "$ref": "#/$defs/Scope"
+                  },
+                  {
+                    "$ref": "#/$defs/Summary"
+                  },
+                  {
+                    "$ref": "#/$defs/Text"
                   }
                 ]
               },

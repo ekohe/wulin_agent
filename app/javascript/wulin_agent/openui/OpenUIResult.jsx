@@ -1,5 +1,5 @@
 import {memo, useMemo} from "react";
-import {OpenUILayout} from "../../../../packages/response-ui/src/openui/OpenUILayout.jsx";
+import {OpenUILayout} from "../../../../packages/response-ui/src/openui/index.js";
 import {inspectPresentation, inspectProgram} from "./validation";
 import {uiLibrary} from "./library";
 

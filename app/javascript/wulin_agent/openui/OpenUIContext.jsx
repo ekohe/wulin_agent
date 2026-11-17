@@ -6,7 +6,7 @@ import {turnParts, planTurn} from "../turnPresentation";
 
 const PresentationContext = createContext({owner: null, followUp: () => {}});
 const FailureContext = createContext({enabled: false, busy: false, failed: new Set(), fail: () => {}});
-export {ResultSourcesContext, ResultLayoutContext, useResultSource} from "../../../../packages/response-ui/src/openui/context";
+export {ResultSourcesContext, ResultLayoutContext, useResultSource} from "../../../../packages/response-ui/src/openui/index.js";
 
 export function PresentationFailureProvider({children, enabled = false, busy = false}) {
   const [failed, setFailed] = useState(() => new Set());

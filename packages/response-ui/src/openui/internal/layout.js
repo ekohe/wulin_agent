@@ -1,4 +1,4 @@
-import {componentNamed} from "./contract.js";
+import {componentNamed, tiers} from "./contract.js";
 
 // A component that owns its source also discloses that source's details, so a
 // panel hides sibling views of it. Alternative tabs get independent panels.
@@ -13,9 +13,9 @@ export function ownedSources(nodes = []) {
 }
 export function panelOrder(nodes = []) {
   if (!ownedSources(nodes).size) return nodes;
-  const order = (node) => {
-    const value = componentNamed(node?.typeName)?.order ?? 1;
-    return typeof value === "function" ? value(node.props) : value;
+  const tier = (node) => {
+    const value = componentNamed(node?.typeName)?.order ?? "data";
+    return tiers[typeof value === "function" ? value(node.props) : value] ?? tiers.data;
   };
-  return nodes.map((node, index) => ({node, index})).sort((a, b) => order(a.node) - order(b.node) || a.index - b.index).map(({node}) => node);
+  return nodes.map((node, index) => ({node, index})).sort((a, b) => tier(a.node) - tier(b.node) || a.index - b.index).map(({node}) => node);
 }

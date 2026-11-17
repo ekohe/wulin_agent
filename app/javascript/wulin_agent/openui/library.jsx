@@ -1,6 +1,6 @@
 import {Card} from "../ui/primitives";
 import {useContext} from "react";
-import {createResponseLibrary} from "../../../../packages/response-ui/src/openui/library.jsx";
+import {createResponseLibrary, tabItems} from "../../../../packages/response-ui/src/openui/index.js";
 import {RichText} from "../components/RichText";
 import {ResultNotes} from "../../../../packages/response-ui/src/components/ResultNotes.jsx";
 import {EditDraft} from "../components/EditDraft";
@@ -38,7 +38,7 @@ function SourceText({props}) {
   </details>;
 }
 const renderers = {
-  ResponseTabs,
+  Tabs: ({props, renderNode}) => <ResponseTabs items={tabItems(props, renderNode)} />,
   Card: ({props, renderNode}) => <Card className="wulin-agent-openui__card">
     {props.title && <h3 className="wulin-agent-card-heading">{props.title}</h3>}{renderNode(props.children)}</Card>,
   Text: SourceText,

@@ -196,12 +196,16 @@ OpenUI entries require the pinned optional peers `@openuidev/react-lang` 1.1.0,
 `inspectPresentation` checks the same source contracts used by the renderer.
 Use native OpenUI Lang, not a parallel layout-plan JSON vocabulary.
 
-`createResponseLibrary({DraftEditor, FollowUp, ResponseTabs, ...overrides})` supplies
-reusable data/layout views with host-owned interaction bindings. Overrides consume
-OpenUI renderer arguments `{props, renderNode}`; the optional `ResponseTabs` override
-consumes `{items}`. Without an interaction binding the component reports that it is
-unavailable. Validate before rendering, and preserve original results on failure.
-Components and source kinds are declared once in `src/openui/contract.js`.
+`createResponseLibrary(overrides)` supplies reusable data and layout views with
+host-owned interaction bindings. A host overrides any component by name; the
+override receives OpenUI renderer arguments `{props, renderNode}`. `DraftEditor`
+and `FollowUp` need a host binding; without one the component reports that it is
+unavailable. To restyle tabs, override `Tabs` and pass `tabItems(props,
+renderNode)` to your tab widget. Validate before rendering, and preserve original
+results on failure. Source kinds are declared in `src/openui/sources.js`; each
+layout container is a folder in `src/openui/containers` and each content
+component a folder in `src/openui/components`. Hosts import only the `openui`
+and `openui-contract` entries; `src/openui/internal` is not public.
 
 `DraftController` / `DraftControllers` in `./core` are optional state helpers with
 host-injected request/validation callbacks. `DraftStateScope` and `DraftRecovery`

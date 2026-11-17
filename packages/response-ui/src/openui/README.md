@@ -1,0 +1,17 @@
+# OpenUI vocabulary
+
+What you edit:
+
+- `containers/<Name>/` — a layout container (`contract.js`, `render.jsx`)
+- `components/<Name>/` — a content component (`contract.js`, optional `render.jsx`)
+- `sources.js` — the source kinds a component may read
+
+What a folder may import: `../../schema.js` from a contract, `../../kit.jsx` or a
+package from a renderer, and files in its own folder.
+
+What you do not edit: `generated/` (written by `bin/test-js`), `internal/` (the
+library), `schema.js` and `kit.jsx` (the stable surface for folders), and the
+entries `index.js` and `contract-entry.js`.
+
+After a change, run `bin/test-js` and commit the regenerated files. See "Adding
+a component" in `docs/intelligent-ui/openui.md`.

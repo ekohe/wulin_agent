@@ -42,6 +42,15 @@ test("real OpenUI Renderer composes custom cards, authoritative metrics and tabl
   assert.match(html, /two/);
 });
 
+test("the host's Tabs override draws OpenUI tabs with its own tab widget", () => {
+  const ui = 'root = Stack([Tabs([Tab("Total", [Metric("a", "total")]), Tab("Rows", [DataTable("a")])])])';
+  const html = renderToStaticMarkup(createElement(OpenUIResult, {result: {...result, ui}}));
+  assert.match(html, /wulin-ui-tabs/);
+  assert.match(html, />Total<\/button>/);
+  assert.match(html, />Rows<\/button>/);
+  assert.match(html, /<table/);
+});
+
 test("invalid programs expose fallback and streaming does not enable draft controls", () => {
   const html = renderToStaticMarkup(
     createElement(OpenUIResult, {

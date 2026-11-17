@@ -1,2 +1,2 @@
-export * from "./OpenUILayout.jsx";
-export * from "./library.jsx";
+export * from "./internal/OpenUILayout.jsx";
+export * from "./internal/library.jsx";

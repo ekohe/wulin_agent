@@ -1,4 +1,4 @@
-import {inspectProgram} from "../packages/response-ui/src/openui/validation.js";
+import {inspectProgram} from "../packages/response-ui/src/openui/contract-entry.js";
 import {normalizeResultNumbers} from "../packages/response-ui/src/analysisNumbers.js";
 
 async function main() {

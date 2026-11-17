@@ -15,20 +15,20 @@ Write OpenUI Lang inside the present_openui ui argument. The syntax below applie
 
 Arguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.
 
-Stack(children: (Text | Analysis | DataTable | Metric | Scope | DraftEditor | DraftHelp | FollowUp | Summary | Notice | Card | Tabs)[]) — Root response layout; reference separately defined children for progressive rendering.
-Card(title: string, children: (Text | Analysis | DataTable | Metric | Scope | DraftEditor | DraftHelp | FollowUp | Summary | Notice)[]) — Group related information under a short title. Primary Analysis and DraftEditor already own their surfaces; avoid a second title around a single result.
+Stack(children: (Analysis | DataTable | DraftEditor | DraftHelp | FollowUp | Metric | Notice | Scope | Summary | Text | Card | Tabs)[]) — Root response layout; reference separately defined children for progressive rendering.
+Card(title: string, children: (Analysis | DataTable | DraftEditor | DraftHelp | FollowUp | Metric | Notice | Scope | Summary | Text)[]) — Group related information under a short title. Primary Analysis and DraftEditor already own their surfaces; avoid a second title around a single result.
+Tab(label: string, children: (Analysis | DataTable | DraftEditor | DraftHelp | FollowUp | Metric | Notice | Scope | Summary | Text | Card)[]) — One labelled view in Tabs.
 Tabs(items: Tab[]) — Alternative views of the same response, such as chart and details.
-Tab(label: string, children: (Text | Analysis | DataTable | Metric | Scope | DraftEditor | DraftHelp | FollowUp | Summary | Notice | Card)[]) — One labelled view in Tabs.
-Text(text: string) — Short explanatory text. Never restate editable values or recompute business totals.
 Analysis(source: string) — Authoritative chart with conclusions, scope, totals, warnings and folded accessible data. Use the exact trusted source reference. Prefer standalone Analysis; do not repeat these facts in sibling Summary, DataTable, Scope or prose. Use Tabs for requested alternative views.
 DataTable(source: string) — Visible detail table for an analysis ui_ref, preserving IDs and selected rows.
-Metric(source: string, metric: "total" | "selected_total" | "group_count") — Read an authoritative metric from an analysis ui_ref. No model-authored numbers.
-Scope(source: string) — Show the actual filters and coverage of an analysis ui_ref.
 DraftEditor(source: string) — Complete durable editor for a prepare tool ui_ref: save, validate, preview, confirm and cancel. Never reconstruct its fields or submit controls.
 DraftHelp(source: string) — Stable instructions for a draft ui_ref. Use with DraftEditor instead of Text or FollowUp; never freeze draft values or submission status in generated prose.
 FollowUp(label: string, prompt: string) — A user-clicked follow-up question; starts a new conversation turn and does not directly execute business operations.
-Summary(source: string) — Trusted analytical conclusions calculated from the actual source, including ranking leaders and eligible selected share. Analysis already includes these facts before its chart; use standalone Summary with a table or other layout, not as a duplicate after Analysis.
+Metric(source: string, metric: "total" | "selected_total" | "group_count") — Read an authoritative metric from an analysis ui_ref. No model-authored numbers.
 Notice(level: "info" | "warning", text: string) — A short assistant explanation or warning. Clearly marked as assistant-authored; never use for draft status, editable values or write actions.
+Scope(source: string) — Show the actual filters and coverage of an analysis ui_ref.
+Summary(source: string) — Trusted analytical conclusions calculated from the actual source, including ranking leaders and eligible selected share. Analysis already includes these facts before its chart; use standalone Summary with a table or other layout, not as a duplicate after Analysis.
+Text(text: string) — Short explanatory text. Never restate editable values or recompute business totals.
 
 ## Hoisting & Streaming (CRITICAL)
 
