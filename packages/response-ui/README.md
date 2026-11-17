@@ -25,8 +25,9 @@ import "@wulin/response-ui/styles.css";
 | `.` | Result views, controlled forms, Markdown, opt-in theme boundary and `ResultView` |
 | `./core` | Validation, exact numeric read adapters, form/value helpers, draft guards, canonical `resultText`, explicit result registry and presentation lifecycle policy; no React runtime imports |
 | `./openui` | Optional `OpenUILayout`, `createResponseLibrary`, accessible tabs and source contexts |
-| `./openui-contract` | Shared component definitions, generated prompt/schema and source-bound inspector; no React |
-| `./openui-validator` | Bundled Node CLI reading `{ui, sources}` JSON from stdin |
+| `./openui-contract` | `createVocabulary`, the built-in vocabulary, source-bound inspector and `serveValidator`; no React |
+| `./openui-schema` | What a host component's `contract.js` imports: `z`, `sourceRef`, `fromSource`; no React |
+| `./openui-kit` | What a host component's `render.jsx` imports: source hooks, `Panel`, `RichText` and other views |
 | `./contracts` | TypeScript wire-contract types (type-only entry), not complete React component declarations |
 | `./envelope.v1.schema.json` | Envelope shape; kind-specific semantics still require registered validators |
 | `./styles.css` | Shared presentation styles/tokens; `wulin-agent-*` names are compatibility names |
@@ -221,9 +222,56 @@ and `FollowUp` need a host binding; without one the component reports that it is
 unavailable. To restyle tabs, override `Tabs` and pass `tabItems(props,
 renderNode)` to your tab widget. Validate before rendering, and preserve original
 results on failure. Source kinds are declared in `src/openui/sources.js`; each
-layout container is a folder in `src/openui/containers` and each content
-component a folder in `src/openui/components`. Hosts import only the `openui`
-and `openui-contract` entries; `src/openui/internal` is not public.
+built-in layout container is a folder in `src/openui/containers` and each
+content component a folder in `src/openui/components`; `src/openui/internal` is
+not public.
+
+### Host components
+
+A host adds or replaces components without changing this package. It keeps the
+same folder layout in its own project, `<components>/containers/<Name>` and
+`<components>/components/<Name>`, each with `contract.js` (importing only
+`@wulin/response-ui/openui-schema`) and `render.jsx` (importing
+`@wulin/response-ui/openui-kit` and its own code). A host component replaces a
+built-in of the same name. Describe the project in `openui.config.json`:
+
+```json
+{
+  "components": "src/openui",
+  "sources": "src/openui/sources.js",
+  "overrides": "src/openui/renderers",
+  "generated": "src/openui/generated",
+  "server": "server/openui",
+  "preamble": "Write OpenUI Lang in the present_openui ui argument."
+}
+```
+
+`components`, `sources` (a module exporting extra `sourceKinds`) and `overrides`
+(one `<Name>.jsx` per restyled component) are optional. Then run, with esbuild
+installed as a development dependency:
+
+```sh
+npx response-ui openui build            # write the generated files
+npx response-ui openui build --check    # in CI: fail when one is stale
+```
+
+It writes `vocabulary.js`, `renderers.js` and `overrides.js` to `generated`, and
+`prompt.txt`, `manifest.json` (with `source_kinds`) and a self-contained
+`validator.cjs` to `server`. Commit them. The host renders with:
+
+```js
+import {createResponseLibrary} from "@wulin/response-ui/openui";
+import vocabulary from "./openui/generated/vocabulary.js";
+import renderers from "./openui/generated/renderers.js";
+import overrides from "./openui/generated/overrides.js";
+
+const library = createResponseLibrary(overrides, {vocabulary, renderers});
+```
+
+and inspects with `vocabulary.inspectPresentation(result)`. Its server sends the
+`prompt.txt` text with the composition tool and pipes `{ui, sources}` JSON to
+`node validator.cjs`. The package also exports the built-in vocabulary's
+`inspectPresentation` for hosts with no components of their own.
 
 `DraftController` / `DraftControllers` in `./core` are optional state helpers with
 host-injected request/validation callbacks. `DraftStateScope` and `DraftRecovery`

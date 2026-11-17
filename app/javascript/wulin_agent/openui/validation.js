@@ -1,5 +1,6 @@
-import {inspectPresentation} from "../../../../packages/response-ui/src/openui/contract-entry.js";
-export * from "../../../../packages/response-ui/src/openui/contract-entry.js";
+import {vocabulary} from "./contract.js";
+
+export const {inspectProgram, inspectPresentation} = vocabulary;
 
 // A later valid composition replaces the previous composition for this message.
 // Invalid/unfinished programs never hide their original source components.

@@ -10,6 +10,11 @@ of the regenerated files. No existing file needs editing unless noted.
 | Use a shadcn/ui or React Bits component | `node script/vendor.mjs add <source> <Name>`, then expose it from a semantic view in `app/javascript/wulin_agent/ui/` | [Vendored components](#vendored-components) |
 | Let components read a new kind of host result | An entry in `packages/response-ui/src/openui/sources.js` and its standalone view in `app/javascript/wulin_agent/components/resultViews.jsx` | [Adding a source kind](#adding-a-source-kind) |
 
+The table adds to the shared package, so every host gets the component. Another
+host adds components only for itself with the same folders in its own project
+and `response-ui openui build`; see
+[Host components](../../packages/response-ui/README.md#host-components).
+
 ## Layers
 
 ```text

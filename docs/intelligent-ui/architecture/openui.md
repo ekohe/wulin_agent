@@ -59,9 +59,11 @@ across the turn. No layout repair reruns a query or grants write authority.
 
 ## Generated artifacts and deployment
 
-`bin/test-js` runs `script/build-openui.mjs` before the tests. It writes the
-component indexes (`packages/response-ui/src/openui/generated`,
-`app/javascript/wulin_agent/openui/generated`) and the server files in
+`bin/test-js` runs the package CLI before the tests: `response-ui openui
+builtins` indexes the package's own components into
+`packages/response-ui/src/openui/generated`, and `response-ui openui build`
+reads `openui.config.json` to write this host's indexes to
+`app/javascript/wulin_agent/openui/generated` and its server files to
 `lib/wulin_agent/openui`: `prompt.txt`, `manifest.json`, `validator.cjs` and the
 license notices. They are committed because the gem and its hosts read them as
 files; the gemspec packages tracked files using git ls-files. `.gitattributes`

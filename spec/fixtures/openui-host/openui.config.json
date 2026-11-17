@@ -1,0 +1,8 @@
+{
+  "components": "src/openui",
+  "sources": "src/openui/sources.js",
+  "overrides": "src/openui/renderers",
+  "generated": "src/openui/generated",
+  "server": "server/openui",
+  "preamble": "Compose the answer with these components."
+}

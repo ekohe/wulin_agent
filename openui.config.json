@@ -1,0 +1,9 @@
+{
+  "contract": "./packages/response-ui/src/openui/contract-entry.js",
+  "schema": "./packages/response-ui/src/openui/schema.js",
+  "components": "app/javascript/wulin_agent/openui",
+  "overrides": "app/javascript/wulin_agent/openui/renderers",
+  "generated": "app/javascript/wulin_agent/openui/generated",
+  "server": "lib/wulin_agent/openui",
+  "preamble": "Write OpenUI Lang inside the present_openui ui argument. The syntax below applies only to that argument, not to ordinary chat text."
+}

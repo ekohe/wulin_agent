@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates the OpenUI prompt, schema and validator from the contract, then
+# Regenerates the OpenUI indexes, prompt and validator from the contracts, then
 # runs the chat UI's unit tests (spec/javascript/*.test.js) with node:test.
 # The modules import one another without file extensions, as hosts bundle
 # them, so each test is bundled first with the esbuild the dummy host
@@ -13,11 +13,14 @@ if [ ! -x "$esbuild" ]; then
   exit 1
 fi
 
-OPENUI_TELEMETRY_DISABLED=1 node script/build-openui.mjs
+export NODE_PATH="$PWD/spec/dummy/node_modules${NODE_PATH:+:$NODE_PATH}"
+cli=packages/response-ui/bin/response-ui.mjs
+OPENUI_TELEMETRY_DISABLED=1 node $cli openui builtins
+OPENUI_TELEMETRY_DISABLED=1 node $cli openui build
 
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 
-NODE_PATH="$PWD/spec/dummy/node_modules${NODE_PATH:+:$NODE_PATH}" "$esbuild" spec/javascript/*.test.js --bundle --platform=node --format=cjs \
+"$esbuild" spec/javascript/*.test.js --bundle --platform=node --format=cjs \
   --outdir="$out" --out-extension:.js=.cjs --external:node:* --log-level=warning
 node --test "$out"/*.test.cjs

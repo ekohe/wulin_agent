@@ -1,7 +1,7 @@
 # Files CI regenerates and compares with the committed copy. They are committed
 # because the gem and its hosts read them as files. Reviews collapse them.
 
-# script/build-openui.mjs, run by bin/test-js
+# response-ui openui builtins/build, run by bin/test-js
 lib/wulin_agent/openui/manifest.json linguist-generated
 lib/wulin_agent/openui/prompt.txt linguist-generated
 lib/wulin_agent/openui/validator.cjs linguist-generated
