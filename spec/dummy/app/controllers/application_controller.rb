@@ -13,6 +13,9 @@ class ApplicationController < ActionController::Base
     menu do |_c|
       submenu "Default" do
         item PersonScreen, icon: :people, label: "People"
+        item DemoCustomerScreen, icon: :business, label: "Demo Customers"
+        item DemoCommentaryPositionScreen, icon: :mic, label: "Demo Positions"
+        item DemoBookingScreen, icon: :receipt, label: "Demo Bookings"
       end
     end
   end

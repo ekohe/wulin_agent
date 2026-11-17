@@ -145,6 +145,52 @@ ALTER SEQUENCE public.agent_conversations_id_seq OWNED BY public.agent_conversat
 
 
 --
+-- Name: agent_edit_drafts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.agent_edit_drafts (
+    id bigint NOT NULL,
+    public_id character varying NOT NULL,
+    user_id bigint NOT NULL,
+    adapter character varying NOT NULL,
+    title character varying NOT NULL,
+    status character varying DEFAULT 'draft'::character varying NOT NULL,
+    revision integer DEFAULT 0 NOT NULL,
+    validated_revision integer,
+    target jsonb DEFAULT '{}'::jsonb NOT NULL,
+    snapshot jsonb DEFAULT '{}'::jsonb NOT NULL,
+    form jsonb DEFAULT '{}'::jsonb NOT NULL,
+    base_values jsonb DEFAULT '{}'::jsonb NOT NULL,
+    "values" jsonb DEFAULT '{}'::jsonb NOT NULL,
+    field_errors jsonb DEFAULT '{}'::jsonb NOT NULL,
+    result jsonb DEFAULT '{}'::jsonb NOT NULL,
+    preview_changes jsonb DEFAULT '[]'::jsonb NOT NULL,
+    expires_at timestamp without time zone NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: agent_edit_drafts_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.agent_edit_drafts_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: agent_edit_drafts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.agent_edit_drafts_id_seq OWNED BY public.agent_edit_drafts.id;
+
+
+--
 -- Name: agent_knowledge; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -259,6 +305,118 @@ CREATE TABLE public.ar_internal_metadata (
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL
 );
+
+
+--
+-- Name: demo_bookings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.demo_bookings (
+    id bigint NOT NULL,
+    code character varying NOT NULL,
+    demo_customer_id bigint NOT NULL,
+    demo_commentary_position_id bigint NOT NULL,
+    booked_on date NOT NULL,
+    status character varying NOT NULL,
+    quantity integer NOT NULL,
+    unit_price_cents bigint NOT NULL,
+    currency character varying DEFAULT 'CNY'::character varying NOT NULL,
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: demo_bookings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.demo_bookings_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: demo_bookings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.demo_bookings_id_seq OWNED BY public.demo_bookings.id;
+
+
+--
+-- Name: demo_commentary_positions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.demo_commentary_positions (
+    id bigint NOT NULL,
+    code character varying NOT NULL,
+    name character varying NOT NULL,
+    product_type character varying NOT NULL,
+    venue character varying NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: demo_commentary_positions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.demo_commentary_positions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: demo_commentary_positions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.demo_commentary_positions_id_seq OWNED BY public.demo_commentary_positions.id;
+
+
+--
+-- Name: demo_customers; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.demo_customers (
+    id bigint NOT NULL,
+    code character varying NOT NULL,
+    name character varying NOT NULL,
+    account_manager character varying NOT NULL,
+    region character varying NOT NULL,
+    payment_terms_days integer DEFAULT 30 NOT NULL,
+    credit_limit_cents bigint DEFAULT 0 NOT NULL,
+    vip boolean DEFAULT false NOT NULL,
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: demo_customers_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.demo_customers_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: demo_customers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.demo_customers_id_seq OWNED BY public.demo_customers.id;
 
 
 --
@@ -761,6 +919,13 @@ ALTER TABLE ONLY public.agent_conversations ALTER COLUMN id SET DEFAULT nextval(
 
 
 --
+-- Name: agent_edit_drafts id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.agent_edit_drafts ALTER COLUMN id SET DEFAULT nextval('public.agent_edit_drafts_id_seq'::regclass);
+
+
+--
 -- Name: agent_knowledge id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -779,6 +944,27 @@ ALTER TABLE ONLY public.agent_messages ALTER COLUMN id SET DEFAULT nextval('publ
 --
 
 ALTER TABLE ONLY public.agent_skills ALTER COLUMN id SET DEFAULT nextval('public.agent_skills_id_seq'::regclass);
+
+
+--
+-- Name: demo_bookings id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.demo_bookings ALTER COLUMN id SET DEFAULT nextval('public.demo_bookings_id_seq'::regclass);
+
+
+--
+-- Name: demo_commentary_positions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.demo_commentary_positions ALTER COLUMN id SET DEFAULT nextval('public.demo_commentary_positions_id_seq'::regclass);
+
+
+--
+-- Name: demo_customers id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.demo_customers ALTER COLUMN id SET DEFAULT nextval('public.demo_customers_id_seq'::regclass);
 
 
 --
@@ -890,6 +1076,14 @@ ALTER TABLE ONLY public.agent_conversations
 
 
 --
+-- Name: agent_edit_drafts agent_edit_drafts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.agent_edit_drafts
+    ADD CONSTRAINT agent_edit_drafts_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: agent_knowledge agent_knowledge_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -919,6 +1113,30 @@ ALTER TABLE ONLY public.agent_skills
 
 ALTER TABLE ONLY public.ar_internal_metadata
     ADD CONSTRAINT ar_internal_metadata_pkey PRIMARY KEY (key);
+
+
+--
+-- Name: demo_bookings demo_bookings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.demo_bookings
+    ADD CONSTRAINT demo_bookings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: demo_commentary_positions demo_commentary_positions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.demo_commentary_positions
+    ADD CONSTRAINT demo_commentary_positions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: demo_customers demo_customers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.demo_customers
+    ADD CONSTRAINT demo_customers_pkey PRIMARY KEY (id);
 
 
 --
@@ -1082,6 +1300,27 @@ CREATE INDEX index_agent_conversations_on_user_id_and_updated_at ON public.agent
 
 
 --
+-- Name: index_agent_edit_drafts_on_expires_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_agent_edit_drafts_on_expires_at ON public.agent_edit_drafts USING btree (expires_at);
+
+
+--
+-- Name: index_agent_edit_drafts_on_public_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_agent_edit_drafts_on_public_id ON public.agent_edit_drafts USING btree (public_id);
+
+
+--
+-- Name: index_agent_edit_drafts_on_user_id_and_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_agent_edit_drafts_on_user_id_and_created_at ON public.agent_edit_drafts USING btree (user_id, created_at);
+
+
+--
 -- Name: index_agent_knowledge_on_category; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1121,6 +1360,48 @@ CREATE INDEX index_agent_messages_on_conversation_id_and_created_at ON public.ag
 --
 
 CREATE UNIQUE INDEX index_agent_skills_on_name ON public.agent_skills USING btree (name);
+
+
+--
+-- Name: index_demo_bookings_on_code; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_demo_bookings_on_code ON public.demo_bookings USING btree (code);
+
+
+--
+-- Name: index_demo_bookings_on_demo_commentary_position_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_demo_bookings_on_demo_commentary_position_id ON public.demo_bookings USING btree (demo_commentary_position_id);
+
+
+--
+-- Name: index_demo_bookings_on_demo_customer_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_demo_bookings_on_demo_customer_id ON public.demo_bookings USING btree (demo_customer_id);
+
+
+--
+-- Name: index_demo_bookings_on_status_and_booked_on; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_demo_bookings_on_status_and_booked_on ON public.demo_bookings USING btree (status, booked_on);
+
+
+--
+-- Name: index_demo_commentary_positions_on_code; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_demo_commentary_positions_on_code ON public.demo_commentary_positions USING btree (code);
+
+
+--
+-- Name: index_demo_customers_on_code; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_demo_customers_on_code ON public.demo_customers USING btree (code);
 
 
 --
@@ -1173,6 +1454,22 @@ CREATE UNIQUE INDEX uniq_permissions_name ON public.permissions USING btree (nam
 
 
 --
+-- Name: demo_bookings fk_rails_abc6cdfdb9; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.demo_bookings
+    ADD CONSTRAINT fk_rails_abc6cdfdb9 FOREIGN KEY (demo_customer_id) REFERENCES public.demo_customers(id);
+
+
+--
+-- Name: demo_bookings fk_rails_cea4f17045; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.demo_bookings
+    ADD CONSTRAINT fk_rails_cea4f17045 FOREIGN KEY (demo_commentary_position_id) REFERENCES public.demo_commentary_positions(id);
+
+
+--
 -- Name: agent_messages fk_rails_d86808b0c3; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1188,6 +1485,8 @@ SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
 ('20261111120000'),
+('20261105120000'),
+('20261105090000'),
 ('20261008065342'),
 ('20260821120000'),
 ('20260721082348'),
