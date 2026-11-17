@@ -9,13 +9,15 @@ module WulinAgent
     :params_schema,
     :mutating,
     :permission,
-    :callable
+    :callable,
+    :scope_parameters,
+    :validator
   ) do
     def execute(params = {}, user = nil, approval_mode: :confirm_writes, approved: false)
       # Refused before approval and before the tool, in every mode. Approving
       # a call that cannot run would change nothing, and auto mode should
       # hand the model the same reason.
-      if (reason = schema_error(params))
+      if (reason = input_error(params, user))
         return {"error" => reason}
       end
 
@@ -29,6 +31,10 @@ module WulinAgent
       end
 
       callable.call(params, user)
+    end
+
+    def input_error(params, user)
+      schema_error(params) || validator&.call(params, user)
     end
 
     def schema_error(params)

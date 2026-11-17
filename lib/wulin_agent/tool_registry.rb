@@ -7,7 +7,7 @@ module WulinAgent
         return [] if user.nil?
 
         meta = MetaGridTools.build + KnowledgeTools.build + SkillTools.build +
-          ChartTools.build + host_tools(user)
+          AnalysisTools.build + host_tools(user)
 
         filter_meta_tools(meta, user) + filter_custom_tools(custom_tools, user)
       end
