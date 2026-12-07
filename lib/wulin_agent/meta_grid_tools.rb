@@ -5,7 +5,7 @@ module WulinAgent
     CONTROLLER = {
       controller: {
         type: "string",
-        description: 'Grid controller name (e.g. "people"). Call list_grids first.'
+        description: 'Grid controller name from list_grids (last segment of the grid path, e.g. "people"). Call list_grids first.'
       }
     }.freeze
 

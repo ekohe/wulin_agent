@@ -45,5 +45,42 @@ RSpec.describe WulinAgent::Catalog do
 
       expect(grid.custom_actions.map { |a| a[:name] }).to include(:fullscreen)
     end
+
+    it "keys each grid by its path segment when several grids share a model" do
+      writable = Class.new(WulinMaster::Grid) do
+        def self.name = "WritablePersonGrid"
+
+        model Person
+        path "/admin/people"
+        column :first_name
+
+        load_default_actions
+      end
+      read_only = Class.new(WulinMaster::Grid) do
+        def self.name = "ArchivePersonGrid"
+
+        model Person
+        path "/admin/people_archive"
+        column :first_name
+      end
+
+      WulinMaster::Grid.grids << writable unless WulinMaster::Grid.grids.include?(writable)
+      WulinMaster::Grid.grids << read_only unless WulinMaster::Grid.grids.include?(read_only)
+      described_class.reset!
+
+      expect(described_class.all.map(&:controller)).to include("people", "people_archive")
+
+      primary = described_class.find("people")
+      expect(primary.grid_class).to eq(writable)
+      expect(primary.default_actions["create"]).to be(true)
+
+      archive = described_class.find("people_archive")
+      expect(archive.grid_class).to eq(read_only)
+      expect(archive.default_actions["create"]).to be(false)
+    ensure
+      WulinMaster::Grid.grids.delete(writable)
+      WulinMaster::Grid.grids.delete(read_only)
+      described_class.reset!
+    end
   end
 end

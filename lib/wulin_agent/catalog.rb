@@ -42,7 +42,7 @@ module WulinAgent
 
         GridDescriptor.new(
           grid_class: grid_class,
-          controller: ModelNaming.for(grid_class.model).plural,
+          controller: agent_controller_name(grid_class),
           controller_class: ControllerResolver.for_grid(grid_class),
           screen_name: screen_name_for(grid_class),
           columns: build_columns(grid_class),
@@ -90,6 +90,21 @@ module WulinAgent
 
       def normalize_choices(choices)
         choices.is_a?(Array) ? choices : nil
+      end
+
+      # Agent tools key grids by route (last path segment), not only ActiveRecord
+      # plural, so multiple grids on one model stay distinct (e.g. saved_queries
+      # vs hp_layer_saved_queries).
+      def agent_controller_name(grid_class)
+        path_controller_segment(grid_class).presence ||
+          ModelNaming.for(grid_class.model).plural
+      end
+
+      def path_controller_segment(grid_class)
+        path = grid_class.path.to_s.split("?", 2).first.chomp("/")
+        return nil if path.blank?
+
+        path.split("/").last.presence
       end
 
       def screen_name_for(grid_class)
