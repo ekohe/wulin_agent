@@ -47,6 +47,10 @@ RSpec.describe WulinAgent::Catalog do
     end
 
     it "keys each grid by its path segment when several grids share a model" do
+      writable = nil
+      read_only = nil
+      WulinMaster::Grid.grids.delete(PersonGrid)
+
       writable = Class.new(WulinMaster::Grid) do
         def self.name = "WritablePersonGrid"
 
@@ -78,8 +82,9 @@ RSpec.describe WulinAgent::Catalog do
       expect(archive.grid_class).to eq(read_only)
       expect(archive.default_actions["create"]).to be(false)
     ensure
-      WulinMaster::Grid.grids.delete(writable)
-      WulinMaster::Grid.grids.delete(read_only)
+      WulinMaster::Grid.grids.delete(writable) if writable
+      WulinMaster::Grid.grids.delete(read_only) if read_only
+      WulinMaster::Grid.grids << PersonGrid unless WulinMaster::Grid.grids.include?(PersonGrid)
       described_class.reset!
     end
   end
