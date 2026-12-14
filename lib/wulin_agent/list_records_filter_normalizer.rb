@@ -89,7 +89,7 @@ module WulinAgent
           grid_filter(
             column,
             belongs_to_grid_operator(operator),
-            foreign_key_filter_string(value),
+            foreign_key_filter_string(value)
           )
         else
           grid_filter(column, operator, value.to_s)
