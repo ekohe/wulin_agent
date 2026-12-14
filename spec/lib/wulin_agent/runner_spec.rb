@@ -161,11 +161,11 @@ RSpec.describe WulinAgent::Runner do
         WulinAgent.config.thinking_effort = "high"
         allow(Rails.logger).to receive(:warn)
 
-        described_class.new(user: admin).run("hi")
+        described_class.new(user: admin, model: "gpt-6.1-sol").run("hi")
 
         expect(@chats.first).not_to have_received(:with_temperature)
         expect(@chats.first).to have_received(:with_thinking).with(effort: "high")
-        expect(Rails.logger).to have_received(:warn).with(/gpt-6-luna does not take temperature/)
+        expect(Rails.logger).to have_received(:warn).with(/gpt-6.1-sol does not take temperature/)
       end
 
       it "leaves out a thinking effort the model does not offer" do
@@ -316,7 +316,7 @@ RSpec.describe WulinAgent::Runner do
 
       described_class.new(user: admin, history: history).run("And now?")
 
-      replayed = requests.first.drop(1).map { |msg| [msg.role, msg.content.to_s, msg.tool_calls&.keys, msg.tool_call_id] }
+      replayed = requests.first.drop(1).map { |msg| [msg.role, msg.content.to_s, msg.tool_calls&.keys.presence, msg.tool_call_id] }
       expect(replayed).to eq([
         [:user, "How many people?", nil, nil],
         [:assistant, "Let me check.", ["call_1"], nil],
@@ -358,7 +358,7 @@ RSpec.describe WulinAgent::Runner do
       requests = script_model({content: "ok"})
       described_class.new(user: admin, history: history).run("Try again")
 
-      replayed = requests.first.drop(1).map { |msg| [msg.role, msg.content.to_s, msg.tool_calls&.keys] }
+      replayed = requests.first.drop(1).map { |msg| [msg.role, msg.content.to_s, msg.tool_calls&.keys.presence] }
       expect(replayed).to eq([
         [:user, "How many people?", nil],
         [:assistant, "Let me list the grids.", ["call_1"]],
@@ -384,7 +384,7 @@ RSpec.describe WulinAgent::Runner do
 
       described_class.new(user: admin, history: history).run("And now?")
 
-      replayed = requests.first.drop(1).map { |msg| [msg.role, msg.content.to_s, msg.tool_calls&.keys] }
+      replayed = requests.first.drop(1).map { |msg| [msg.role, msg.content.to_s, msg.tool_calls&.keys.presence] }
       expect(replayed.first(3)).to eq([
         [:user, "How many people?", nil],
         [:assistant, "There are 2 people.", ["call_1"]],

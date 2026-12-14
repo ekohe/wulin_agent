@@ -22,7 +22,7 @@ Gem::Specification.new do |s|
   s.add_dependency "mcp", "~> 1.7"
   s.add_dependency "rails", ">= 8.1"
   s.add_dependency "rubyzip"
-  s.add_dependency "ruby_llm", "~> 2.1"
+  s.add_dependency "ruby_llm", "~> 2.2"
   s.add_dependency "wulin_master"
   s.add_development_dependency "dotenv-rails"
   s.add_development_dependency "pg"

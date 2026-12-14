@@ -268,12 +268,13 @@ module WulinAgent
       pause_for_approval! ? "" : response.content
     end
 
-    # ruby_llm stops before running a tool that requires approval. The call is
-    # reported like any other, with the approval_required result its ToolSpec
-    # returns unapproved; emit_tool_result attaches the ApprovalGrant token and
-    # the turn ends there. Returns whether the turn paused.
+    # ruby_llm stops before running a tool that requires approval and asks for
+    # it as a question. The call is reported like any other, with the
+    # approval_required result its ToolSpec returns unapproved;
+    # emit_tool_result attaches the ApprovalGrant token and the turn ends there.
+    # Returns whether the turn paused.
     def pause_for_approval!
-      pending = chat.awaiting_approval? ? chat.pending_approvals : []
+      pending = chat.pending_questions.select(&:approval?).map(&:tool_call)
       pending.each do |tool_call|
         emit_tool_call(tool_call)
         spec = find_spec(tool_call.name)
