@@ -194,7 +194,7 @@ RSpec.describe WulinAgent::ListRecordsFilterNormalizer do
         grid: grid
       )
 
-      expect(result).to eq([{"column" => "schedule", "value" => "42", "operator" => "equals"}])
+      expect(result).to eq([{"column" => "schedule", "value" => "42", "operator" => "include"}])
     end
 
     it "allows hash id values on a belongs_to column" do
@@ -216,7 +216,51 @@ RSpec.describe WulinAgent::ListRecordsFilterNormalizer do
         grid: grid
       )
 
-      expect(result.first["operator"]).to eq("equals")
+      expect(result).to eq([{"column" => "schedule", "value" => "42", "operator" => "include"}])
+    end
+
+    it "maps not_equals on a belongs_to id to grid exclude" do
+      reflection = instance_double(
+        "ActiveRecord::Reflection::BelongsToReflection",
+        foreign_key: "schedule_id",
+        klass: Class.new
+      )
+      column = WulinAgent::ColumnDescriptor.new(
+        name: :schedule,
+        sql_type: :belongs_to,
+        filterable: true,
+        reflection: reflection
+      )
+      grid = double("grid", columns: [column], grid_class: double(model: double(reflect_on_association: reflection)))
+
+      result = described_class.normalize(
+        [{"column" => "schedule", "value" => "7", "operator" => "not_equals"}],
+        grid: grid
+      )
+
+      expect(result).to eq([{"column" => "schedule", "value" => "7", "operator" => "exclude"}])
+    end
+
+    it "does not wrap include in % for belongs_to id filters" do
+      reflection = instance_double(
+        "ActiveRecord::Reflection::BelongsToReflection",
+        foreign_key: "schedule_id",
+        klass: Class.new
+      )
+      column = WulinAgent::ColumnDescriptor.new(
+        name: :schedule,
+        sql_type: :belongs_to,
+        filterable: true,
+        reflection: reflection
+      )
+      grid = double("grid", columns: [column], grid_class: double(model: double(reflect_on_association: reflection)))
+
+      result = described_class.normalize(
+        [{"column" => "schedule", "value" => "23", "operator" => "include"}],
+        grid: grid
+      )
+
+      expect(result).to eq([{"column" => "schedule", "value" => "23", "operator" => "include"}])
     end
 
     it "does not reject display strings on string columns" do

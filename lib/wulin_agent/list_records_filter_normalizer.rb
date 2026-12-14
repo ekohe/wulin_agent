@@ -76,12 +76,24 @@ module WulinAgent
       when "starts_with"
         grid_filter(column, "equals", value.to_s)
       when "contains", "include"
-        grid_filter(column, "include", contains_pattern(value.to_s))
+        if belongs_to_foreign_key_value?(grid, column, value)
+          grid_filter(column, "include", foreign_key_filter_string(value))
+        else
+          grid_filter(column, "include", contains_pattern(value.to_s))
+        end
       when *COMPARISON_OPERATORS.keys
         normalize_comparison(column, operator, value, grid: grid)
       when *FOREIGN_KEY_VALUE_OPERATORS
         validate_foreign_key_value!(grid, column, value)
-        grid_filter(column, operator, value.to_s)
+        if belongs_to_foreign_key_value?(grid, column, value)
+          grid_filter(
+            column,
+            belongs_to_grid_operator(operator),
+            foreign_key_filter_string(value),
+          )
+        else
+          grid_filter(column, operator, value.to_s)
+        end
       end
     end
 
@@ -126,7 +138,8 @@ module WulinAgent
       reject_date_range!(column, grid, operator)
       validate_foreign_key_value!(grid, column, value)
 
-      embedded = embed_comparison(value.to_s, COMPARISON_OPERATORS.fetch(operator))
+      scalar = foreign_key_scalar_value(value)
+      embedded = embed_comparison(scalar.to_s, COMPARISON_OPERATORS.fetch(operator))
       grid_filter(column, "equals", embedded)
     end
 
@@ -142,9 +155,48 @@ module WulinAgent
       validate_foreign_key_value!(grid, column, to)
 
       [
-        grid_filter(column, "equals", embed_comparison(from.to_s, ">=")),
-        grid_filter(column, "equals", embed_comparison(to.to_s, "<="))
+        grid_filter(column, "equals", embed_comparison(foreign_key_scalar_value(from).to_s, ">=")),
+        grid_filter(column, "equals", embed_comparison(foreign_key_scalar_value(to).to_s, "<="))
       ]
+    end
+
+    def belongs_to_foreign_key_value?(grid, column_name, value)
+      return false unless grid
+
+      column = find_grid_column(grid, column_name)
+      return false unless column
+
+      ColumnMetadata.belongs_to_sql_column?(column, model: grid_model(grid)) &&
+        ColumnMetadata.foreign_key_filter_value?(value)
+    end
+
+    # Wulin belongs_to columns often use a display source (e.g. theme name). FK id filters must
+    # use include/exclude so the grid matches the foreign key column, not the display field.
+    def belongs_to_grid_operator(operator)
+      case operator
+      when "equals" then "include"
+      when "not_equals" then "exclude"
+      else operator
+      end
+    end
+
+    def foreign_key_filter_string(value)
+      ColumnMetadata.foreign_key_filter_value_as_string(value)
+    end
+
+    def foreign_key_scalar_value(value)
+      return value unless ColumnMetadata.foreign_key_filter_value?(value)
+
+      case value
+      when Hash
+        value["id"] || value[:id]
+      when Numeric
+        value
+      when String
+        value.strip.match?(/\A\d+\z/) ? value.strip.to_i : value
+      else
+        value
+      end
     end
 
     def reject_date_range!(column, grid, operator)

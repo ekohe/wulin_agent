@@ -103,6 +103,17 @@ module WulinAgent
       end
     end
 
+    def foreign_key_filter_value_as_string(value)
+      case value
+      when Hash
+        (value["id"] || value[:id]).to_s
+      when Numeric
+        value.to_s
+      else
+        value.to_s
+      end
+    end
+
     def foreign_key_filter_error(column, model: nil)
       reflection = column_reflection(column, model: model)
       name = column.name.to_s
